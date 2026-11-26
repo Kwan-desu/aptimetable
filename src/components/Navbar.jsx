@@ -1,17 +1,17 @@
 import React from 'react';
-import { Calendar, SearchCheck } from 'lucide-react';
+import { Calendar, DoorOpen } from 'lucide-react';
 
 export default function Navbar({ activeTab, setActiveTab }) {
   const tabs = [
-    { id: 'timetable', label: 'Student Timetable', icon: Calendar },
-    { id: 'classroom', label: 'Classroom Finder', icon: SearchCheck }
+    { id: 'timetable', label: 'Timetable', icon: Calendar },
+    { id: 'classroom', label: 'Classroom finder', icon: DoorOpen }
   ];
 
   return (
-    <div className="w-full flex justify-center py-1 md:hidden">
+    <div className="w-full md:hidden">
       <nav
-        className="inline-flex p-1 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/30 shadow-xs"
-        aria-label="Mobile Navigation Tabs"
+        className="grid grid-cols-2 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/40"
+        aria-label="Mobile navigation"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -21,13 +21,14 @@ export default function Navbar({ activeTab, setActiveTab }) {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex items-center justify-center gap-2 h-10 px-3 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                 isActive
-                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs'
+                  ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs'
                   : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" />
+              <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               <span>{tab.label}</span>
             </button>
           );

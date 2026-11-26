@@ -12,17 +12,97 @@ export const DAYS_OF_WEEK = [
   { key: 'SUN', label: 'Sunday' }
 ];
 
+export function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return 0;
+  const trimmed = String(timeStr).trim();
+  if (!trimmed.toUpperCase().includes('AM') && !trimmed.toUpperCase().includes('PM')) {
+    const [h, m] = trimmed.split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+  const parts = trimmed.split(/\s+/);
+  const rawTime = parts[0] || '';
+  const modifier = (parts[1] || '').toUpperCase();
+  let [hours, minutes] = rawTime.split(':').map(Number);
+  hours = hours || 0;
+  minutes = minutes || 0;
+  if (modifier === 'PM' && hours < 12) hours += 12;
+  if (modifier === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+export function formatLocalDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function parseDateLocal(dateInput) {
+  if (dateInput instanceof Date) {
+    return new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate());
+  }
+  if (typeof dateInput === 'string') {
+    const match = dateInput.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+  }
+  const d = new Date(dateInput);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export function getMondayOfWeek(date) {
+  const d = parseDateLocal(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  return d;
+}
+
+export function getWeekKey(dateInput) {
+  return formatLocalDateKey(getMondayOfWeek(dateInput));
+}
+
+export function getTodayInfo(now = new Date()) {
+  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const rawDay = days[now.getDay()];
+  const isWeekend = rawDay === 'SUN' || rawDay === 'SAT';
+  return {
+    rawDay,
+    isWeekend,
+    defaultSchoolDay: isWeekend ? 'MON' : rawDay,
+    todaySchoolDay: isWeekend ? null : rawDay
+  };
+}
+
+function readCachedTimetable(ignoreExpiry = false) {
+  try {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (!cached) return null;
+    if (!ignoreExpiry) {
+      const cachedTime = localStorage.getItem(CACHE_TIME_KEY);
+      if (!cachedTime || Date.now() - Number(cachedTime) >= CACHE_EXPIRY_MS) {
+        return null;
+      }
+    }
+    const parsed = JSON.parse(cached);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (e) {
+    console.warn('Cache read error, clearing corrupted cache:', e);
+    try {
+      localStorage.removeItem(CACHE_KEY);
+      localStorage.removeItem(CACHE_TIME_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  }
+}
+
 export async function fetchWeeklyTimetable(forceRefresh = false) {
   if (!forceRefresh) {
-    try {
-      const cached = localStorage.getItem(CACHE_KEY);
-      const cachedTime = localStorage.getItem(CACHE_TIME_KEY);
-      if (cached && cachedTime && Date.now() - Number(cachedTime) < CACHE_EXPIRY_MS) {
-        return JSON.parse(cached);
-      }
-    } catch (e) {
-      console.warn('Cache read error:', e);
-    }
+    const cached = readCachedTimetable(false);
+    if (cached) return cached;
   }
 
   const endpoints = [
@@ -36,11 +116,14 @@ export async function fetchWeeklyTimetable(forceRefresh = false) {
   for (const url of endpoints) {
     try {
       const res = await fetch(url, {
-        headers: forceRefresh ? { 'x-refresh': '1' } : {}
+        cache: forceRefresh ? 'no-store' : 'default'
       });
       if (res.ok) {
-        rawData = await res.json();
-        break;
+        const json = await res.json();
+        if (Array.isArray(json)) {
+          rawData = json;
+          break;
+        }
       }
     } catch (err) {
       lastError = err;
@@ -48,9 +131,9 @@ export async function fetchWeeklyTimetable(forceRefresh = false) {
   }
 
   if (!rawData) {
-    const fallbackCached = localStorage.getItem(CACHE_KEY);
+    const fallbackCached = readCachedTimetable(true);
     if (fallbackCached) {
-      return JSON.parse(fallbackCached);
+      return fallbackCached;
     }
     throw lastError || new Error('Failed to load timetable data from server');
   }
@@ -65,7 +148,6 @@ export async function fetchWeeklyTimetable(forceRefresh = false) {
   return rawData;
 }
 
-// Extract unique intake codes from timetable
 export function extractIntakes(timetables) {
   if (!timetables || !Array.isArray(timetables)) return [];
   const set = new Set();
@@ -77,7 +159,6 @@ export function extractIntakes(timetables) {
   return Array.from(set).sort();
 }
 
-// Extract unique groupings for a given intake
 export function extractGroupings(timetables, intake) {
   if (!timetables || !intake) return ['All'];
   const set = new Set(['All']);
@@ -89,39 +170,31 @@ export function extractGroupings(timetables, intake) {
   return Array.from(set);
 }
 
-// Helper to get start date of week (Monday)
-export function getMondayOfWeek(date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-  return new Date(d.setDate(diff));
-}
-
-// Format week label e.g. "28 Sep - 04 Oct 2026"
 export function formatWeekLabel(mondayDate) {
-  const sunday = new Date(mondayDate);
-  sunday.setDate(sunday.getDate() + 6);
+  const friday = new Date(mondayDate);
+  friday.setDate(friday.getDate() + 4);
 
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const startDay = mondayDate.getDate();
   const startMonth = months[mondayDate.getMonth()];
-  const endDay = sunday.getDate();
-  const endMonth = months[sunday.getMonth()];
-  const year = sunday.getFullYear();
+  const endDay = friday.getDate();
+  const endMonth = months[friday.getMonth()];
+  const year = friday.getFullYear();
 
+  if (startMonth === endMonth) {
+    return `${startDay}–${endDay} ${endMonth} ${year}`;
+  }
   return `${startDay} ${startMonth} – ${endDay} ${endMonth} ${year}`;
 }
 
-// Extract all distinct weeks present in timetable data
 export function extractAvailableWeeks(timetables) {
   if (!timetables || !Array.isArray(timetables)) return [];
   const weeksMap = new Map();
 
   timetables.forEach((item) => {
     if (!item.DATESTAMP_ISO) return;
-    const mon = getMondayOfWeek(new Date(item.DATESTAMP_ISO));
-    const key = mon.toISOString().slice(0, 10);
+    const mon = getMondayOfWeek(item.DATESTAMP_ISO);
+    const key = formatLocalDateKey(mon);
     if (!weeksMap.has(key)) {
       weeksMap.set(key, {
         key,
@@ -134,22 +207,26 @@ export function extractAvailableWeeks(timetables) {
   return Array.from(weeksMap.values()).sort((a, b) => a.key.localeCompare(b.key));
 }
 
-// Check class time status: 'ongoing', 'upcoming', 'past'
-export function getClassStatus(cls) {
-  const now = new Date();
-  const start = new Date(cls.TIME_FROM_ISO);
-  const end = new Date(cls.TIME_TO_ISO);
-
-  if (now >= start && now <= end) {
-    return 'ongoing';
-  } else if (now > end) {
-    return 'past';
-  } else {
-    return 'upcoming';
-  }
+export function getDefaultWeekKey(availableWeeks, now = new Date()) {
+  if (!availableWeeks || availableWeeks.length === 0) return '';
+  const currentKey = getWeekKey(now);
+  const exact = availableWeeks.find((w) => w.key === currentKey);
+  if (exact) return exact.key;
+  const upcoming = availableWeeks.find((w) => w.key > currentKey);
+  return (upcoming || availableWeeks[0]).key;
 }
 
-// Filter timetable by intake, group, and optional week
+export function getClassStatus(cls, now = new Date()) {
+  const start = new Date(cls.TIME_FROM_ISO);
+  const end = new Date(cls.TIME_TO_ISO);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return 'upcoming';
+  }
+  if (now >= start && now <= end) return 'ongoing';
+  if (now > end) return 'past';
+  return 'upcoming';
+}
+
 export function filterTimetable(timetables, intake, grouping = 'All', weekKey = null) {
   if (!timetables || !intake) return [];
 
@@ -161,62 +238,24 @@ export function filterTimetable(timetables, intake, grouping = 'All', weekKey = 
     }
 
     if (weekKey && item.DATESTAMP_ISO) {
-      const mon = getMondayOfWeek(new Date(item.DATESTAMP_ISO)).toISOString().slice(0, 10);
-      if (mon !== weekKey) return false;
+      if (getWeekKey(item.DATESTAMP_ISO) !== weekKey) return false;
     }
 
     return true;
   });
 }
 
-// Sorter for classes
-export function sortClasses(classes, sortOption) {
+export function sortClasses(classes, sortOption = 'time_asc') {
   const list = [...classes];
 
   switch (sortOption) {
-    case 'time_asc':
-      return list.sort((a, b) => (a.TIME_FROM_ISO || '').localeCompare(b.TIME_FROM_ISO || ''));
-
     case 'time_desc':
       return list.sort((a, b) => (b.TIME_FROM_ISO || '').localeCompare(a.TIME_FROM_ISO || ''));
-
     case 'module_asc':
       return list.sort((a, b) => (a.MODULE_NAME || '').localeCompare(b.MODULE_NAME || ''));
-
-    case 'module_desc':
-      return list.sort((a, b) => (b.MODULE_NAME || '').localeCompare(a.MODULE_NAME || ''));
-
-    case 'code_asc':
-      return list.sort((a, b) => (a.MODID || '').localeCompare(b.MODID || ''));
-
-    case 'type_lecture_first':
-      return list.sort((a, b) => {
-        const typeScore = (item) => {
-          const text = (item.MODID + ' ' + item.MODULE_NAME).toUpperCase();
-          if (text.includes('-L-') || text.includes('LECTURE')) return 1;
-          if (text.includes('-T-') || text.includes('TUTORIAL')) return 2;
-          return 3;
-        };
-        return typeScore(a) - typeScore(b);
-      });
-
-    case 'type_lab_first':
-      return list.sort((a, b) => {
-        const typeScore = (item) => {
-          const text = (item.MODID + ' ' + item.MODULE_NAME).toUpperCase();
-          if (text.includes('-LAB-') || text.includes('LAB')) return 1;
-          if (text.includes('-T-') || text.includes('TUTORIAL')) return 2;
-          return 3;
-        };
-        return typeScore(a) - typeScore(b);
-      });
-
     case 'room_asc':
       return list.sort((a, b) => (a.ROOM || '').localeCompare(b.ROOM || '', undefined, { numeric: true }));
-
-    case 'room_desc':
-      return list.sort((a, b) => (b.ROOM || '').localeCompare(a.ROOM || '', undefined, { numeric: true }));
-
+    case 'time_asc':
     default:
       return list.sort((a, b) => (a.TIME_FROM_ISO || '').localeCompare(b.TIME_FROM_ISO || ''));
   }

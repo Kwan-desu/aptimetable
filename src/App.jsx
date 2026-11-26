@@ -1,53 +1,53 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Header from './components/Header';
 import Navbar from './components/Navbar';
 import TimetableTab from './components/TimetableTab';
 import ClassroomFinderTab from './components/ClassroomFinderTab';
 import SettingsModal from './components/SettingsModal';
-import { fetchWeeklyTimetable } from './utils/api';
-import { AlertCircle, Calendar } from 'lucide-react';
+import { fetchWeeklyTimetable, extractAvailableWeeks, getDefaultWeekKey } from './utils/api';
+import { AlertCircle, Star } from 'lucide-react';
+
+const PALETTES = ['theme-indigo', 'theme-emerald', 'theme-rose', 'theme-amber', 'theme-violet'];
 
 export default function App() {
   const [allTimetables, setAllTimetables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('timetable'); // 'timetable' or 'classroom'
+  const [activeTab, setActiveTab] = useState('timetable');
   const [intakeModalTrigger, setIntakeModalTrigger] = useState(false);
-
-  // Settings State: themeMode ('system', 'light', 'dark') & colorPalette ('indigo', 'emerald', 'rose', 'amber', 'violet')
-  const [themeMode, setThemeMode] = useState(() => {
-    return localStorage.getItem('theme_mode') || 'system';
-  });
-
-  const [colorPalette, setColorPalette] = useState(() => {
-    return localStorage.getItem('theme_palette') || 'indigo';
-  });
-
-  const [selectedIntake, setSelectedIntake] = useState(() => {
-    return localStorage.getItem('last_intake') || '';
-  });
-
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+
+  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('theme_mode') || 'system');
+  const [colorPalette, setColorPalette] = useState(() => localStorage.getItem('theme_palette') || 'indigo');
+  const [selectedIntake, setSelectedIntake] = useState(() => localStorage.getItem('last_intake') || '');
+  const [selectedWeekKey, setSelectedWeekKey] = useState('');
+
+  // Keep live class status fresh every 30 seconds
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Auto-dismiss status toast
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   // Sync theme mode (light/dark/system) and palette class to document root
   useEffect(() => {
     const root = document.documentElement;
-
-    // Apply color palette class
-    const palettes = ['theme-indigo', 'theme-emerald', 'theme-rose', 'theme-amber', 'theme-violet'];
-    palettes.forEach((p) => root.classList.remove(p));
+    PALETTES.forEach((p) => root.classList.remove(p));
     root.classList.add(`theme-${colorPalette}`);
     localStorage.setItem('theme_palette', colorPalette);
 
-    // Apply dark class
     const updateDarkMode = () => {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const isDark = themeMode === 'dark' || (themeMode === 'system' && prefersDark);
-      if (isDark) {
-        root.classList.add('dark');
-      } else {
-        root.classList.remove('dark');
-      }
+      root.classList.toggle('dark', isDark);
     };
 
     updateDarkMode();
@@ -61,105 +61,137 @@ export default function App() {
     return () => mediaQuery.removeEventListener('change', listener);
   }, [themeMode, colorPalette]);
 
-  // Load timetable data
-  const loadData = async (forceRefresh = false) => {
+  const availableWeeks = useMemo(() => extractAvailableWeeks(allTimetables), [allTimetables]);
+
+  useEffect(() => {
+    if (availableWeeks.length === 0) return;
+    const exists = availableWeeks.some((w) => w.key === selectedWeekKey);
+    if (!selectedWeekKey || !exists) {
+      setSelectedWeekKey(getDefaultWeekKey(availableWeeks));
+    }
+  }, [availableWeeks, selectedWeekKey]);
+
+  const loadData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setError(null);
     try {
       const data = await fetchWeeklyTimetable(forceRefresh);
       setAllTimetables(data);
-      // Refresh local intake state if saved
-      setSelectedIntake(localStorage.getItem('last_intake') || '');
+      if (forceRefresh) {
+        setToast('Timetable data refreshed');
+      }
     } catch (err) {
       console.error('Failed to load timetable:', err);
-      setError('Unable to fetch timetable data. Please check your connection or try refreshing.');
+      setError('Unable to fetch timetable data. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
+  }, [loadData]);
+
+  const handleSelectIntake = useCallback((intake) => {
+    setSelectedIntake(intake);
+    localStorage.setItem('last_intake', intake);
   }, []);
 
-  const handleOpenIntakeModal = () => {
+  const handleOpenIntakeModal = useCallback(() => {
     setActiveTab('timetable');
     setIntakeModalTrigger(true);
-  };
+  }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] transition-colors duration-200">
-      {/* Web Header */}
+    <div className="min-h-dvh flex flex-col bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] transition-colors duration-150">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--md-sys-color-primary)] focus:text-[var(--md-sys-color-on-primary)] focus:text-sm focus:font-medium"
+      >
+        Skip to main content
+      </a>
+
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onRefresh={() => loadData(true)}
         loading={loading}
-        colorPalette={colorPalette}
         selectedIntake={selectedIntake}
         onOpenIntakeModal={handleOpenIntakeModal}
       />
 
-      {/* Main Web Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
-        {/* Mobile Navigation Bar (visible only on small viewports) */}
+      <main
+        id="main-content"
+        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5"
+      >
         <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
-        {/* Error notification banner */}
         {error && (
           <div
             role="alert"
-            className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3 text-xs font-bold"
+            className="px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3 text-sm"
           >
             <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{error}</span>
             </div>
             <button
               type="button"
               onClick={() => loadData(true)}
-              className="px-4 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 transition cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 font-medium transition-colors duration-150 cursor-pointer shrink-0"
             >
               Retry
             </button>
           </div>
         )}
 
-        {/* Loading overlay / skeleton indicator */}
         {loading && allTimetables.length === 0 ? (
-          <div className="py-28 text-center space-y-4">
+          <div className="py-24 text-center space-y-4" role="status" aria-live="polite">
             <div
-              className="w-12 h-12 mx-auto rounded-full border-3 border-[var(--md-sys-color-primary-container)] border-t-[var(--md-sys-color-primary)] animate-spin"
-              aria-label="Loading campus timetable feed"
+              className="w-8 h-8 mx-auto rounded-full border-2 border-[var(--md-sys-color-outline-variant)] border-t-[var(--md-sys-color-primary)] animate-spin"
+              aria-hidden="true"
             />
-            <p className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
-              Connecting to campus timetable S3 feed...
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              Loading APU campus timetable
             </p>
           </div>
+        ) : activeTab === 'timetable' ? (
+          <TimetableTab
+            allTimetables={allTimetables}
+            selectedIntake={selectedIntake}
+            onSelectIntake={handleSelectIntake}
+            availableWeeks={availableWeeks}
+            selectedWeekKey={selectedWeekKey}
+            onSelectWeek={setSelectedWeekKey}
+            intakeModalTrigger={intakeModalTrigger}
+            onIntakeModalTriggerConsumed={() => setIntakeModalTrigger(false)}
+            onNotify={setToast}
+            now={now}
+          />
         ) : (
-          <div>
-            {activeTab === 'timetable' ? (
-              <TimetableTab
-                allTimetables={allTimetables}
-                loading={loading}
-                intakeModalTrigger={intakeModalTrigger}
-                onIntakeModalTriggerConsumed={() => setIntakeModalTrigger(false)}
-              />
-            ) : (
-              <ClassroomFinderTab allTimetables={allTimetables} loading={loading} />
-            )}
-          </div>
+          <ClassroomFinderTab
+            allTimetables={allTimetables}
+            availableWeeks={availableWeeks}
+            selectedWeekKey={selectedWeekKey}
+            onSelectWeek={setSelectedWeekKey}
+          />
         )}
       </main>
 
-      {/* Settings Dialog */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] text-sm font-medium shadow-lg"
+        >
+          {toast}
+        </div>
+      )}
+
       <SettingsModal
         isOpen={isSettingsOpen}
-        onClose={() => {
-          setIsSettingsOpen(false);
-          setSelectedIntake(localStorage.getItem('last_intake') || '');
-        }}
+        onClose={() => setIsSettingsOpen(false)}
         themeMode={themeMode}
         setThemeMode={setThemeMode}
         colorPalette={colorPalette}
@@ -170,24 +202,18 @@ export default function App() {
         loading={loading}
       />
 
-      {/* Web Footer */}
-      <footer className="mt-12 py-6 border-t border-[var(--md-sys-color-surface-container-high)] text-center text-xs text-[var(--md-sys-color-outline)] space-y-1">
-        <p className="font-semibold text-[var(--md-sys-color-on-surface)]">
-          APTimetable Web App
-        </p>
-        <p className="text-[11px]">
-          Material You Design System • Zero Emoji Vector Icons • Accessible WCAG 2.1 Compliant
-        </p>
-        <p className="pt-1">
+      <footer className="mt-12 py-6 border-t border-[var(--md-sys-color-outline-variant)]/40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center">
           <a
             href="https://github.com/Kwan-desu/aptimetable"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:underline font-bold text-[var(--md-sys-color-primary)]"
+            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/50 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
           >
-            GitHub Repository (Open Source)
+            <Star className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" strokeWidth={1.75} aria-hidden="true" />
+            <span>Leave a star on GitHub</span>
           </a>
-        </p>
+        </div>
       </footer>
     </div>
   );

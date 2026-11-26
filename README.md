@@ -38,7 +38,7 @@
 ## 🚀 Live Demo on GitHub Pages
 
 This repository is configured with automated GitHub Actions to deploy to **GitHub Pages**:
-- URL: `https://<your-username>.github.io/aptimetable/`
+- URL: `https://kwan-desu.github.io/aptimetable/`
 
 To enable GitHub Pages in your repository:
 1. Go to **Settings** > **Pages**

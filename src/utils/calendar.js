@@ -1,9 +1,7 @@
 /**
- * Generates an iCalendar (.ics) string for a list of classes
- * and triggers a browser download.
+ * iCalendar (.ics) and Google Calendar export helpers
  */
 
-// Helper to format ISO date string or Date to UTC ICS format YYYYMMDDTHHmmssZ
 function formatICSDate(isoString) {
   const date = new Date(isoString);
   const pad = (n) => String(n).padStart(2, '0');
@@ -19,13 +17,20 @@ function formatICSDate(isoString) {
   );
 }
 
-// Generate Google Calendar direct URL
+function escapeICSText(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
 export function getGoogleCalendarUrl(cls) {
   const startIso = cls.TIME_FROM_ISO;
   const endIso = cls.TIME_TO_ISO;
-  const title = encodeURIComponent(`${cls.MODULE_NAME} (${cls.MODID})`);
+  const title = encodeURIComponent(`${cls.MODULE_NAME || 'Class'} (${cls.MODID || ''})`.trim());
   const details = encodeURIComponent(
-    `Lecturer: ${cls.NAME || 'N/A'}\nIntake: ${cls.INTAKE}\nGrouping: ${cls.GROUPING || 'All'}\nClass Code: ${cls.CLASS_CODE || ''}`
+    `Lecturer: ${cls.NAME || 'N/A'}\nIntake: ${cls.INTAKE || ''}\nGrouping: ${cls.GROUPING || 'All'}\nClass Code: ${cls.CLASS_CODE || 'N/A'}`
   );
   const location = encodeURIComponent(`${cls.ROOM || 'TBA'}, ${cls.LOCATION || 'APU'}`);
 
@@ -35,19 +40,18 @@ export function getGoogleCalendarUrl(cls) {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startTime}/${endTime}&details=${details}&location=${location}`;
 }
 
-// Generate and trigger download of .ics file
 export function exportToICS(classes, filename = 'timetable.ics') {
-  if (!classes || classes.length === 0) return;
+  if (!classes || classes.length === 0) return false;
 
   const now = formatICSDate(new Date().toISOString());
 
-  let icsLines = [
+  const icsLines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//APU Timetable//Material You//EN',
+    'PRODID:-//APTimetable//APU Campus Schedule//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:Class Timetable',
+    'X-WR-CALNAME:APU Class Timetable',
     'X-WR-TIMEZONE:Asia/Kuala_Lumpur'
   ];
 
@@ -57,9 +61,11 @@ export function exportToICS(classes, filename = 'timetable.ics') {
     const start = formatICSDate(cls.TIME_FROM_ISO);
     const end = formatICSDate(cls.TIME_TO_ISO);
     const uid = `${cls.CLASS_CODE || 'class'}-${cls.DATESTAMP_ISO || idx}-${idx}@apu.edu.my`;
-    const summary = `${cls.MODULE_NAME} (${cls.MODID})`;
-    const description = `Lecturer: ${cls.NAME || 'N/A'}\\nIntake: ${cls.INTAKE}\\nGrouping: ${cls.GROUPING || 'All'}\\nRoom: ${cls.ROOM}`;
-    const location = `${cls.ROOM || ''} ${cls.LOCATION || 'APU'}`.trim();
+    const summary = escapeICSText(`${cls.MODULE_NAME || 'Class'}${cls.MODID ? ` (${cls.MODID})` : ''}`);
+    const description = escapeICSText(
+      `Lecturer: ${cls.NAME || 'N/A'}\nIntake: ${cls.INTAKE || 'N/A'}\nGrouping: ${cls.GROUPING || 'All'}\nRoom: ${cls.ROOM || 'TBA'}`
+    );
+    const location = escapeICSText(`${cls.ROOM || 'TBA'} ${cls.LOCATION || 'APU'}`.trim());
 
     icsLines.push(
       'BEGIN:VEVENT',
@@ -86,4 +92,5 @@ export function exportToICS(classes, filename = 'timetable.ics') {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  return true;
 }

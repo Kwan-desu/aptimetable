@@ -1,21 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import {
   Clock,
-  MapPin,
   Search,
-  Filter,
   ArrowUpDown,
   DoorOpen,
-  CalendarDays,
   CheckCircle2,
-  AlertCircle,
   User,
-  Users,
-  X,
-  Layers,
-  Sparkles
+  X
 } from 'lucide-react';
 import { findClassrooms } from '../utils/classroom';
+import { parseTimeToMinutes, getTodayInfo } from '../utils/api';
 import RoomModal from './RoomModal';
 
 const SCHOOL_DAYS = [
@@ -26,41 +20,37 @@ const SCHOOL_DAYS = [
   { key: 'FRI', label: 'Fri' }
 ];
 
-export default function ClassroomFinderTab({ allTimetables, loading }) {
-  const [selectedDay, setSelectedDay] = useState(() => {
-    const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-    const current = days[new Date().getDay()];
-    return current === 'SUN' || current === 'SAT' ? 'MON' : current;
-  });
+function getInitialTimeWindow() {
+  const now = new Date();
+  const startTotal = now.getHours() * 60 + now.getMinutes();
+  const endTotal = Math.min(23 * 60 + 59, startTotal + 60);
+  const fmt = (mins) =>
+    `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  return { from: fmt(startTotal), to: fmt(endTotal) };
+}
 
-  const [fromTime, setFromTime] = useState(() => {
-    const now = new Date();
-    const hh = ('0' + now.getHours()).slice(-2);
-    const mm = ('0' + now.getMinutes()).slice(-2);
-    return `${hh}:${mm}`;
-  });
-
-  const [toTime, setToTime] = useState(() => {
-    const now = new Date();
-    const hh = ('0' + Math.min(23, now.getHours() + 1)).slice(-2);
-    const mm = ('0' + now.getMinutes()).slice(-2);
-    return `${hh}:${mm}`;
-  });
-
+export default function ClassroomFinderTab({
+  allTimetables,
+  availableWeeks,
+  selectedWeekKey,
+  onSelectWeek
+}) {
+  const [selectedDay, setSelectedDay] = useState(() => getTodayInfo().defaultSchoolDay);
+  const [fromTime, setFromTime] = useState(() => getInitialTimeWindow().from);
+  const [toTime, setToTime] = useState(() => getInitialTimeWindow().to);
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'free' | 'occupied'
+  const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('room_asc');
   const [inspectingRoom, setInspectingRoom] = useState(null);
 
+  const isTimeRangeInvalid = parseTimeToMinutes(toTime) <= parseTimeToMinutes(fromTime);
+
   const applyPreset = (preset) => {
-    const now = new Date();
     if (preset === 'now') {
-      const hh = ('0' + now.getHours()).slice(-2);
-      const mm = ('0' + now.getMinutes()).slice(-2);
-      const nextHh = ('0' + Math.min(23, now.getHours() + 1)).slice(-2);
-      setFromTime(`${hh}:${mm}`);
-      setToTime(`${nextHh}:${mm}`);
+      const win = getInitialTimeWindow();
+      setFromTime(win.from);
+      setToTime(win.to);
     } else if (preset === 'morning') {
       setFromTime('08:30');
       setToTime('12:30');
@@ -73,7 +63,6 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
     }
   };
 
-  // 1. Evaluate all rooms without status filter to count totals accurately
   const allEvaluatedRooms = useMemo(() => {
     return findClassrooms(
       allTimetables,
@@ -83,9 +72,10 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
       selectedCategory,
       '',
       'all',
-      sortBy
+      sortBy,
+      selectedWeekKey
     );
-  }, [allTimetables, selectedDay, fromTime, toTime, selectedCategory, sortBy]);
+  }, [allTimetables, selectedDay, fromTime, toTime, selectedCategory, sortBy, selectedWeekKey]);
 
   const stats = useMemo(() => {
     let freeCount = 0;
@@ -94,14 +84,9 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
       if (r.status === 'free') freeCount++;
       else occupiedCount++;
     });
-    return {
-      total: allEvaluatedRooms.length,
-      free: freeCount,
-      occupied: occupiedCount
-    };
+    return { total: allEvaluatedRooms.length, free: freeCount, occupied: occupiedCount };
   }, [allEvaluatedRooms]);
 
-  // 2. Filtered list with user's status filter and search query applied
   const displayedRooms = useMemo(() => {
     return findClassrooms(
       allTimetables,
@@ -111,52 +96,77 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
       selectedCategory,
       searchQuery,
       statusFilter,
-      sortBy
+      sortBy,
+      selectedWeekKey
     );
-  }, [allTimetables, selectedDay, fromTime, toTime, selectedCategory, searchQuery, statusFilter, sortBy]);
+  }, [
+    allTimetables,
+    selectedDay,
+    fromTime,
+    toTime,
+    selectedCategory,
+    searchQuery,
+    statusFilter,
+    sortBy,
+    selectedWeekKey
+  ]);
 
   return (
     <div className="space-y-5">
-      {/* WEB FILTER & CONTROL PANEL */}
-      <section className="p-4 sm:p-5 rounded-3xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/20 shadow-xs space-y-4">
-        {/* Row 1: Day Selector (Mon-Fri) + Category Selector */}
+      {/* Filter & Control Panel */}
+      <section className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/45 space-y-4">
+        {/* Row 1: Day, week, and room category */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* 5-Day School Week Strip */}
-          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--md-sys-color-surface-container-high)]">
-            <span className="text-[11px] font-black uppercase tracking-wider text-[var(--md-sys-color-outline)] px-2.5 hidden sm:inline">
-              Day:
-            </span>
-            {SCHOOL_DAYS.map((d) => (
-              <button
-                key={d.key}
-                type="button"
-                onClick={() => setSelectedDay(d.key)}
-                className={`py-1.5 px-3 rounded-xl text-xs font-black transition cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
-                  selectedDay === d.key
-                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
-                }`}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/40">
+              {SCHOOL_DAYS.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => setSelectedDay(d.key)}
+                  aria-pressed={selectedDay === d.key}
+                  className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+                    selectedDay === d.key
+                      ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+
+            {availableWeeks.length > 1 && (
+              <select
+                value={selectedWeekKey}
+                onChange={(e) => onSelectWeek(e.target.value)}
+                aria-label="Select week"
+                className="h-10 px-3 rounded-xl text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] cursor-pointer"
               >
-                {d.key}
-              </button>
-            ))}
+                {availableWeeks.map((w) => (
+                  <option key={w.key} value={w.key}>
+                    {w.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          {/* Room Category Tabs */}
-          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] overflow-x-auto">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/40 overflow-x-auto">
             {[
-              { id: 'all', label: 'All Spaces' },
+              { id: 'all', label: 'All spaces' },
               { id: 'classroom', label: 'Classrooms' },
-              { id: 'laboratory', label: 'Computer Labs' },
+              { id: 'laboratory', label: 'Labs' },
               { id: 'auditorium', label: 'Auditoriums' }
             ].map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`py-1.5 px-3 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+                aria-pressed={selectedCategory === cat.id}
+                className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                   selectedCategory === cat.id
-                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] shadow-xs font-black'
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs'
                     : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
@@ -166,36 +176,39 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
           </div>
         </div>
 
-        {/* Row 2: Status Toggle (All vs Free vs In Session) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1 border-t border-[var(--md-sys-color-outline-variant)]/20">
-          <div className="inline-flex p-1 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] text-xs font-bold">
+        {/* Row 2: Status filter and time window */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
+          <div className="inline-flex p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/40 text-xs font-medium overflow-x-auto">
             <button
               type="button"
               onClick={() => setStatusFilter('all')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+              aria-pressed={statusFilter === 'all'}
+              className={`flex items-center gap-2 h-8 px-3 rounded-lg transition-colors duration-150 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                 statusFilter === 'all'
-                  ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs font-black'
+                  ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs'
                   : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
-              <span>All Classrooms</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${statusFilter === 'all' ? 'bg-white/20' : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'}`}>
-                {stats.total}
-              </span>
+              <span>All</span>
+              <span className="font-mono-tabular text-[var(--md-sys-color-outline)]">{stats.total}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setStatusFilter('free')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+              aria-pressed={statusFilter === 'free'}
+              className={`flex items-center gap-2 h-8 px-3 rounded-lg transition-colors duration-150 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                 statusFilter === 'free'
-                  ? 'bg-emerald-600 text-white shadow-xs font-black'
+                  ? 'bg-emerald-600 text-white'
                   : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" aria-hidden="true" />
-              <span>Available (Free)</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${statusFilter === 'free' ? 'bg-white/20' : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'}`}>
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${statusFilter === 'free' ? 'bg-white' : 'bg-emerald-500'}`}
+                aria-hidden="true"
+              />
+              <span>Available</span>
+              <span className={`font-mono-tabular ${statusFilter === 'free' ? 'text-white/85' : 'text-[var(--md-sys-color-outline)]'}`}>
                 {stats.free}
               </span>
             </button>
@@ -203,36 +216,42 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
             <button
               type="button"
               onClick={() => setStatusFilter('occupied')}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+              aria-pressed={statusFilter === 'occupied'}
+              className={`flex items-center gap-2 h-8 px-3 rounded-lg transition-colors duration-150 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                 statusFilter === 'occupied'
-                  ? 'bg-amber-600 text-white shadow-xs font-black'
+                  ? 'bg-amber-600 text-white'
                   : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
               }`}
             >
-              <span className="w-2 h-2 rounded-full bg-amber-300 inline-block" aria-hidden="true" />
-              <span>Class In Session</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${statusFilter === 'occupied' ? 'bg-white/20' : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'}`}>
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${statusFilter === 'occupied' ? 'bg-white' : 'bg-amber-500'}`}
+                aria-hidden="true"
+              />
+              <span>In session</span>
+              <span className={`font-mono-tabular ${statusFilter === 'occupied' ? 'text-white/85' : 'text-[var(--md-sys-color-outline)]'}`}>
                 {stats.occupied}
               </span>
             </button>
           </div>
 
-          {/* Time Picker & Presets */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <input
               type="time"
               value={fromTime}
               onChange={(e) => setFromTime(e.target.value)}
               aria-label="From time"
-              className="p-1.5 px-2.5 rounded-xl text-xs font-bold bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
+              className="h-9 px-2.5 rounded-lg font-mono-tabular text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
             />
-            <span className="text-xs text-[var(--md-sys-color-outline)] font-semibold">to</span>
+            <span className="text-xs text-[var(--md-sys-color-outline)]">to</span>
             <input
               type="time"
               value={toTime}
               onChange={(e) => setToTime(e.target.value)}
               aria-label="To time"
-              className="p-1.5 px-2.5 rounded-xl text-xs font-bold bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
+              aria-invalid={isTimeRangeInvalid}
+              className={`h-9 px-2.5 rounded-lg font-mono-tabular text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] ${
+                isTimeRangeInvalid ? 'border-rose-500' : 'border-[var(--md-sys-color-outline-variant)]/50'
+              }`}
             />
 
             <div className="hidden sm:flex items-center gap-1">
@@ -240,13 +259,13 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
                 { id: 'now', label: 'Now' },
                 { id: 'morning', label: 'Morning' },
                 { id: 'afternoon', label: 'Afternoon' },
-                { id: 'fullday', label: 'Full Day' }
+                { id: 'fullday', label: 'Full day' }
               ].map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id)}
-                  className="py-1 px-2 rounded-lg text-[11px] font-bold bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-primary-container)] hover:text-[var(--md-sys-color-on-primary-container)] transition cursor-pointer"
+                  className="h-8 px-2.5 rounded-lg text-xs font-medium bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors duration-150 cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -255,82 +274,86 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
           </div>
         </div>
 
-        {/* Row 3: Live Search across all rooms, modules, and lecturers + Sort */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1 border-t border-[var(--md-sys-color-outline-variant)]/20">
+        {isTimeRangeInvalid && (
+          <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+            End time should be later than start time — using a 30-minute window from {fromTime} instead
+          </p>
+        )}
+
+        {/* Row 3: Search and sort */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
           <div className="md:col-span-2 relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-3 text-[var(--md-sys-color-outline)]" aria-hidden="true" />
+            <Search
+              className="w-4 h-4 absolute left-3 top-2.5 text-[var(--md-sys-color-outline)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search room (e.g. B-05-02, Aud 1), module name, or lecturer..."
-              className="w-full pl-10 pr-9 py-2.5 rounded-xl text-xs bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
+              aria-label="Search rooms, modules, or lecturers"
+              placeholder="Search room, module, or lecturer"
+              className="w-full h-9 pl-9 pr-9 rounded-lg text-sm bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-3 text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)]"
+                aria-label="Clear search"
+                className="absolute right-2.5 top-2.5 text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 w-full p-2.5 rounded-xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/30">
-            <ArrowUpDown className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2 h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50">
+            <ArrowUpDown className="w-4 h-4 text-[var(--md-sys-color-outline)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="w-full bg-transparent text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none cursor-pointer"
+              aria-label="Sort classrooms"
+              className="w-full bg-transparent text-xs font-medium text-[var(--md-sys-color-on-surface)] focus:outline-none cursor-pointer"
             >
-              <option value="room_asc">Room Name (A → Z)</option>
-              <option value="room_desc">Room Name (Z → A)</option>
-              <option value="longest_free">Longest Free Time First</option>
-              <option value="occupied_first">Class In Session First</option>
-              <option value="category">Category (Classroom / Lab)</option>
+              <option value="room_asc">Room name (A–Z)</option>
+              <option value="room_desc">Room name (Z–A)</option>
+              <option value="longest_free">Longest free time</option>
+              <option value="occupied_first">In session first</option>
+              <option value="category">Space type</option>
             </select>
           </div>
         </div>
       </section>
 
-      {/* RESULTS STATS BANNER */}
+      {/* Results summary */}
       <div className="flex items-center justify-between px-1 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            className={`w-2.5 h-2.5 rounded-full ${
-              statusFilter === 'free'
-                ? 'bg-emerald-500'
-                : statusFilter === 'occupied'
-                ? 'bg-amber-500 animate-pulse'
-                : 'bg-[var(--md-sys-color-primary)]'
-            }`}
-            aria-hidden="true"
-          />
-          <h3 className="text-sm font-black text-[var(--md-sys-color-on-surface)]">
-            {displayedRooms.length} {displayedRooms.length === 1 ? 'Classroom Found' : 'Classrooms Found'}
-          </h3>
-          <span className="text-xs text-[var(--md-sys-color-outline)]">
-            ({selectedDay}, {fromTime} – {toTime} • {stats.free} Free, {stats.occupied} In Session)
+        <div className="flex items-center gap-2 flex-wrap">
+          <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            <span className="font-mono-tabular">{displayedRooms.length}</span>{' '}
+            {displayedRooms.length === 1 ? 'room' : 'rooms'}
+          </h2>
+          <span className="font-mono-tabular text-xs text-[var(--md-sys-color-outline)]">
+            {selectedDay} · {fromTime}–{toTime} · {stats.free} free, {stats.occupied} in session
           </span>
         </div>
 
         {searchQuery && (
-          <span className="text-xs font-semibold text-[var(--md-sys-color-primary)]">
-            Matching "{searchQuery}"
+          <span className="text-xs text-[var(--md-sys-color-primary)]">
+            Matching &ldquo;{searchQuery}&rdquo;
           </span>
         )}
       </div>
 
-      {/* ROOMS RESPONSIVE GRID (ALL CLASSROOMS) */}
+      {/* Room Directory Grid */}
       {displayedRooms.length === 0 ? (
-        <section className="py-24 text-center space-y-3 rounded-3xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/20 p-8">
-          <DoorOpen className="w-12 h-12 mx-auto text-[var(--md-sys-color-outline)]" aria-hidden="true" />
-          <h4 className="text-base font-black text-[var(--md-sys-color-on-surface)]">
-            No Classrooms Found
-          </h4>
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto">
-            No rooms matched your current filter criteria. Try clearing the search query or switching to "All Classrooms".
+        <section className="py-20 text-center space-y-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/45 p-8">
+          <DoorOpen className="w-9 h-9 mx-auto text-[var(--md-sys-color-outline)]" strokeWidth={1.5} aria-hidden="true" />
+          <h3 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+            No classrooms found
+          </h3>
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto">
+            No rooms matched your current filters. Clear the search or switch back to all spaces.
           </p>
           {(statusFilter !== 'all' || searchQuery) && (
             <button
@@ -339,17 +362,20 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
                 setStatusFilter('all');
                 setSearchQuery('');
               }}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-90 transition cursor-pointer"
+              className="h-9 px-4 rounded-lg text-xs font-medium bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95 transition-opacity duration-150 cursor-pointer"
             >
-              Show All Classrooms
+              Show all rooms
             </button>
           )}
         </section>
       ) : (
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" aria-label="Classroom Directory">
+        <section
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"
+          aria-label="Classroom directory"
+        >
           {displayedRooms.map((room) => {
             const isFree = room.status === 'free';
-            const durationMins = Number(room.freeDurationMinutes ?? room.freeDurationMins) || 0;
+            const durationMins = Number(room.freeDurationMins) || 0;
             const freeHours = Math.floor(durationMins / 60);
             const freeMins = durationMins % 60;
             const freeText =
@@ -363,131 +389,109 @@ export default function ClassroomFinderTab({ allTimetables, loading }) {
 
             const catLabel =
               room.category === 'laboratory'
-                ? 'Computer Lab'
+                ? 'Computer lab'
                 : room.category === 'auditorium'
                 ? 'Auditorium'
                 : 'Classroom';
 
             return (
-              <article
+              <div
                 key={room.room}
+                role="button"
+                tabIndex={0}
                 onClick={() => setInspectingRoom(room)}
-                className={`p-4 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setInspectingRoom(room);
+                  }
+                }}
+                aria-label={`View schedule for ${room.room}, ${isFree ? freeText : 'In session'}`}
+                className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                   isFree
-                    ? 'bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)]/20 hover:border-[var(--md-sys-color-primary)]/40 hover:shadow-xs'
-                    : 'bg-[var(--md-sys-color-surface-container-high)]/60 border-amber-500/30 hover:border-amber-500/60 hover:shadow-xs'
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)]/50 hover:border-[var(--md-sys-color-outline-variant)]'
+                    : 'bg-[var(--md-sys-color-surface-container-low)] border-amber-500/35 hover:border-amber-500/60'
                 }`}
               >
-                {/* Line 1: Room Code + Status Pill */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${
-                        isFree
-                          ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'
-                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      <DoorOpen className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-black text-sm text-[var(--md-sys-color-on-surface)]">
-                        {room.room}
-                      </h4>
-                      <span className="text-[10px] font-bold text-[var(--md-sys-color-outline)]">
-                        {catLabel}
-                      </span>
-                    </div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="font-mono-tabular font-semibold text-sm text-[var(--md-sys-color-on-surface)] truncate">
+                      {room.room}
+                    </h3>
+                    <span className="text-xs text-[var(--md-sys-color-outline)]">
+                      {catLabel}
+                    </span>
                   </div>
 
-                  {/* Status Indicator Pill */}
                   {isFree ? (
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-xs font-black">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-                      <span>{freeText}</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-medium shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+                      <span className="font-mono-tabular">{freeText}</span>
+                    </span>
                   ) : (
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-black">
-                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" aria-hidden="true" />
-                      <span>In Session</span>
-                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
+                      <span>In session</span>
+                    </span>
                   )}
                 </div>
 
-                {/* Line 2: Details Body (Ongoing Class or Next Class) */}
-                <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--md-sys-color-outline-variant)]/20 space-y-1.5 text-xs">
+                <div className="p-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/30 space-y-1 text-xs">
                   {room.isOccupied && room.currentClass ? (
-                    /* Occupied Room: Show Active Class Details */
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-amber-700 dark:text-amber-400">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" aria-hidden="true" />
-                          <span>{room.currentClass.TIME_FROM} – {room.currentClass.TIME_TO}</span>
+                    <>
+                      <div className="flex items-center justify-between gap-2 text-amber-700 dark:text-amber-400 font-medium">
+                        <span className="font-mono-tabular flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{room.currentClass.TIME_FROM}–{room.currentClass.TIME_TO}</span>
                         </span>
                         {room.currentClass.INTAKE && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15">
+                          <span className="font-mono-tabular text-[11px] truncate">
                             {room.currentClass.INTAKE}
                           </span>
                         )}
                       </div>
-
-                      <div className="font-bold text-[var(--md-sys-color-on-surface)] line-clamp-1">
+                      <div className="font-medium text-[var(--md-sys-color-on-surface)] line-clamp-1">
                         {room.currentClass.MODULE_NAME}
                       </div>
-
-                      <div className="flex items-center gap-2 text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        <span className="flex items-center gap-1 truncate">
-                          <User className="w-3 h-3 text-[var(--md-sys-color-outline)] shrink-0" aria-hidden="true" />
-                          <span className="truncate">{room.currentClass.NAME || room.currentClass.LECTID || 'Staff'}</span>
+                      <div className="flex items-center gap-2 text-[var(--md-sys-color-on-surface-variant)] truncate">
+                        <User className="w-3.5 h-3.5 text-[var(--md-sys-color-outline)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="truncate">
+                          {room.currentClass.NAME || room.currentClass.LECTID || 'Staff'}
                         </span>
-                        {room.currentClass.GROUPING && (
-                          <span className="text-[10px] text-[var(--md-sys-color-outline)] shrink-0">
-                            Grp {room.currentClass.GROUPING}
-                          </span>
-                        )}
                       </div>
-                    </div>
+                    </>
+                  ) : room.nextClass ? (
+                    <>
+                      <div className="font-mono-tabular text-[var(--md-sys-color-primary)] font-medium flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Next {room.nextClass.TIME_FROM}–{room.nextClass.TIME_TO}</span>
+                      </div>
+                      <div className="font-medium text-[var(--md-sys-color-on-surface)] line-clamp-1">
+                        {room.nextClass.MODULE_NAME}
+                      </div>
+                    </>
                   ) : (
-                    /* Free Room: Show Next Upcoming Class */
-                    <div className="space-y-1">
-                      {room.nextClass ? (
-                        <>
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)] flex items-center gap-1">
-                            <Clock className="w-3 h-3" aria-hidden="true" />
-                            <span>Next: {room.nextClass.TIME_FROM} – {room.nextClass.TIME_TO}</span>
-                          </div>
-                          <div className="font-semibold text-[var(--md-sys-color-on-surface)] line-clamp-1">
-                            {room.nextClass.MODULE_NAME}
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold py-1">
-                          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>No more classes scheduled today</span>
-                        </div>
-                      )}
+                    <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium py-1">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>No more classes today</span>
                     </div>
                   )}
                 </div>
 
-                {/* Line 3: Footer with schedule count and modal link */}
-                <div className="pt-1 flex items-center justify-between text-[11px] font-bold">
-                  <span className="text-[var(--md-sys-color-outline)]">
-                    {room.totalClassesToday} {room.totalClassesToday === 1 ? 'class today' : 'classes today'}
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono-tabular text-[var(--md-sys-color-outline)]">
+                    {room.totalClassesToday} {room.totalClassesToday === 1 ? 'session' : 'sessions'}
                   </span>
-                  <span className="text-[var(--md-sys-color-primary)] flex items-center gap-1">
-                    <span>View Schedule</span>
-                    <span aria-hidden="true">→</span>
+                  <span className="text-[var(--md-sys-color-primary)] font-medium">
+                    Schedule →
                   </span>
                 </div>
-              </article>
+              </div>
             );
           })}
         </section>
       )}
 
-      {/* Room Schedule Modal */}
       {inspectingRoom && (
         <RoomModal room={inspectingRoom} day={selectedDay} onClose={() => setInspectingRoom(null)} />
       )}

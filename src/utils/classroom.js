@@ -1,32 +1,21 @@
-export const ROOM_CATEGORIES = [
-  { key: 'all', name: 'All Types' },
-  { key: 'classroom', name: 'Classrooms', prefixes: ['A-', 'B-', 'C-', 'D-', 'E-', 'L3'] },
-  { key: 'auditorium', name: 'Auditoriums', prefixes: ['Auditorium'] },
-  { key: 'laboratory', name: 'Labs & Workshops', prefixes: ['LAB', 'Lab', 'Workshop', 'Studio', 'Suite'] }
-];
+import { parseTimeToMinutes, getWeekKey } from './api';
 
-export function parseTimeToMinutes(timeStr) {
-  if (!timeStr) return 0;
-  if (!timeStr.includes('AM') && !timeStr.includes('PM')) {
-    const [h, m] = timeStr.split(':').map(Number);
-    return (h || 0) * 60 + (m || 0);
-  }
+export const LAB_CLOSE_MINUTES = 19 * 60; // 19:00
 
-  const [rawTime, modifier] = timeStr.split(' ');
-  let [hours, minutes] = rawTime.split(':').map(Number);
-  if (modifier === 'PM' && hours < 12) hours += 12;
-  if (modifier === 'AM' && hours === 12) hours = 0;
-  return hours * 60 + (minutes || 0);
+export function isLabRoom(room) {
+  if (!room) return false;
+  return room.toUpperCase().includes('LAB');
 }
 
 export function getRoomCategory(room) {
   if (!room) return 'classroom';
-  if (room.toUpperCase().includes('AUDITORIUM')) return 'auditorium';
+  const upper = room.toUpperCase();
+  if (upper.includes('AUDITORIUM') || upper.includes('AUD ')) return 'auditorium';
   if (
-    room.toUpperCase().includes('LAB') ||
-    room.toUpperCase().includes('WORKSHOP') ||
-    room.toUpperCase().includes('STUDIO') ||
-    room.toUpperCase().includes('SUITE')
+    upper.includes('LAB') ||
+    upper.includes('WORKSHOP') ||
+    upper.includes('STUDIO') ||
+    upper.includes('SUITE')
   ) {
     return 'laboratory';
   }
@@ -34,10 +23,7 @@ export function getRoomCategory(room) {
 }
 
 /**
- * Find and evaluate ALL classrooms for a given time window:
- * returns every classroom with status ('free' | 'occupied'),
- * current active class (if occupied), next upcoming class,
- * free duration, and full day schedule.
+ * Evaluate all physical campus classrooms for a given day, time window, and optional week.
  */
 export function findClassrooms(
   timetables,
@@ -46,28 +32,38 @@ export function findClassrooms(
   toTime24,
   category = 'all',
   searchQuery = '',
-  statusFilter = 'all', // 'all' | 'free' | 'occupied'
-  sortBy = 'room_asc'
+  statusFilter = 'all',
+  sortBy = 'room_asc',
+  weekKey = null
 ) {
   if (!timetables || !Array.isArray(timetables)) return [];
 
   const startMins = parseTimeToMinutes(fromTime24);
-  const endMins = parseTimeToMinutes(toTime24);
+  const rawEndMins = parseTimeToMinutes(toTime24);
+  const endMins = rawEndMins > startMins ? rawEndMins : Math.min(24 * 60, startMins + 30);
 
   const allRooms = new Set();
   const roomScheduleMap = new Map();
+  const roomSeenClassKey = new Map();
 
   timetables.forEach((item) => {
     const room = item.ROOM;
-    if (!room || room.toUpperCase().includes('ONLINE') || room.toUpperCase().includes('ONL')) {
-      return;
-    }
+    if (!room) return;
+    const upperRoom = room.toUpperCase();
+    if (upperRoom.includes('ONLINE') || upperRoom.includes('ONL')) return;
+
     allRooms.add(room);
 
-    if (item.DAY === day) {
-      if (!roomScheduleMap.has(room)) {
-        roomScheduleMap.set(room, []);
-      }
+    if (item.DAY !== day) return;
+    if (weekKey && item.DATESTAMP_ISO && getWeekKey(item.DATESTAMP_ISO) !== weekKey) return;
+
+    if (!roomScheduleMap.has(room)) {
+      roomScheduleMap.set(room, []);
+      roomSeenClassKey.set(room, new Set());
+    }
+    const dedupKey = `${item.TIME_FROM_ISO || item.TIME_FROM}_${item.TIME_TO_ISO || item.TIME_TO}_${item.MODID || ''}_${item.INTAKE || ''}`;
+    if (!roomSeenClassKey.get(room).has(dedupKey)) {
+      roomSeenClassKey.get(room).add(dedupKey);
       roomScheduleMap.get(room).push(item);
     }
   });
@@ -75,13 +71,10 @@ export function findClassrooms(
   const evaluatedRooms = [];
 
   allRooms.forEach((room) => {
-    // 1. Filter by category
-    if (category !== 'all') {
-      const cat = ROOM_CATEGORIES.find((c) => c.key === category);
-      if (cat && cat.prefixes) {
-        const matches = cat.prefixes.some((p) => room.includes(p));
-        if (!matches) return;
-      }
+    const roomCategory = getRoomCategory(room);
+
+    if (category !== 'all' && roomCategory !== category) {
+      return;
     }
 
     const classesToday = roomScheduleMap.get(room) || [];
@@ -89,18 +82,16 @@ export function findClassrooms(
       (a, b) => parseTimeToMinutes(a.TIME_FROM) - parseTimeToMinutes(b.TIME_FROM)
     );
 
-    // 2. Check if occupied during [startMins, endMins]
     let isOccupied = false;
     let currentClass = null;
 
-    // Rule: Labs closed after 19:00 (7 PM)
-    if (room.toUpperCase().includes('LAB') && (startMins >= 19 * 60 || endMins >= 19 * 60)) {
+    if (isLabRoom(room) && (startMins >= LAB_CLOSE_MINUTES || endMins > LAB_CLOSE_MINUTES)) {
       isOccupied = true;
       currentClass = {
-        MODULE_NAME: 'Lab Facility Closed (After 19:00)',
+        MODULE_NAME: 'Lab closed after 19:00',
         TIME_FROM: '19:00',
         TIME_TO: '23:59',
-        NAME: 'Campus Security',
+        NAME: 'Campus facility hours',
         INTAKE: 'CLOSED'
       };
     }
@@ -109,7 +100,6 @@ export function findClassrooms(
       for (const cls of sortedClassesToday) {
         const classStart = parseTimeToMinutes(cls.TIME_FROM);
         const classEnd = parseTimeToMinutes(cls.TIME_TO);
-
         if (startMins < classEnd && endMins > classStart) {
           isOccupied = true;
           currentClass = cls;
@@ -118,10 +108,10 @@ export function findClassrooms(
       }
     }
 
-    // 3. Find next upcoming class after current window (or after current class end)
-    const referenceEnd = isOccupied && currentClass && currentClass.TIME_TO
-      ? parseTimeToMinutes(currentClass.TIME_TO)
-      : endMins;
+    const referenceEnd =
+      isOccupied && currentClass && currentClass.TIME_TO
+        ? parseTimeToMinutes(currentClass.TIME_TO)
+        : endMins;
 
     const upcoming = sortedClassesToday
       .map((c) => ({
@@ -134,35 +124,34 @@ export function findClassrooms(
 
     const nextClass = upcoming.length > 0 ? upcoming[0] : null;
 
-    // 4. Calculate free duration
     let freeDurationMins = 0;
     if (!isOccupied) {
-      const freeUntilMins = nextClass ? nextClass.startMins : 24 * 60;
+      const dayCloseMins = isLabRoom(room) ? LAB_CLOSE_MINUTES : 24 * 60;
+      const freeUntilMins = nextClass ? Math.min(nextClass.startMins, dayCloseMins) : dayCloseMins;
       freeDurationMins = Math.max(0, freeUntilMins - endMins);
     }
 
     const roomStatus = isOccupied ? 'occupied' : 'free';
 
-    // 5. Filter by status (all | free | occupied)
     if (statusFilter !== 'all' && roomStatus !== statusFilter) {
       return;
     }
 
-    // 6. Search query matching room name, module, lecturer, or intake
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       const matchRoom = room.toLowerCase().includes(q);
-      const matchCurrentClass = currentClass && (
-        (currentClass.MODULE_NAME || '').toLowerCase().includes(q) ||
-        (currentClass.NAME || '').toLowerCase().includes(q) ||
-        (currentClass.INTAKE || '').toLowerCase().includes(q) ||
-        (currentClass.MODID || '').toLowerCase().includes(q)
-      );
-      const matchAnyClassToday = sortedClassesToday.some((c) =>
-        (c.MODULE_NAME || '').toLowerCase().includes(q) ||
-        (c.NAME || '').toLowerCase().includes(q) ||
-        (c.INTAKE || '').toLowerCase().includes(q) ||
-        (c.MODID || '').toLowerCase().includes(q)
+      const matchCurrentClass =
+        currentClass &&
+        ((currentClass.MODULE_NAME || '').toLowerCase().includes(q) ||
+          (currentClass.NAME || '').toLowerCase().includes(q) ||
+          (currentClass.INTAKE || '').toLowerCase().includes(q) ||
+          (currentClass.MODID || '').toLowerCase().includes(q));
+      const matchAnyClassToday = sortedClassesToday.some(
+        (c) =>
+          (c.MODULE_NAME || '').toLowerCase().includes(q) ||
+          (c.NAME || '').toLowerCase().includes(q) ||
+          (c.INTAKE || '').toLowerCase().includes(q) ||
+          (c.MODID || '').toLowerCase().includes(q)
       );
 
       if (!matchRoom && !matchCurrentClass && !matchAnyClassToday) {
@@ -172,31 +161,24 @@ export function findClassrooms(
 
     evaluatedRooms.push({
       room,
-      category: getRoomCategory(room),
+      category: roomCategory,
       status: roomStatus,
       isOccupied,
       currentClass,
       nextClass,
       freeDurationMins,
-      freeDurationMinutes: freeDurationMins,
       totalClassesToday: sortedClassesToday.length,
       scheduleToday: sortedClassesToday
     });
   });
 
-  // 7. Apply Sorting
   return evaluatedRooms.sort((a, b) => {
     if (sortBy === 'longest_free') {
-      // Free rooms first by longest duration, then occupied rooms
-      if (a.status !== b.status) {
-        return a.status === 'free' ? -1 : 1;
-      }
+      if (a.status !== b.status) return a.status === 'free' ? -1 : 1;
       return b.freeDurationMins - a.freeDurationMins;
     }
     if (sortBy === 'occupied_first') {
-      if (a.status !== b.status) {
-        return a.status === 'occupied' ? -1 : 1;
-      }
+      if (a.status !== b.status) return a.status === 'occupied' ? -1 : 1;
       return a.room.localeCompare(b.room, undefined, { numeric: true });
     }
     if (sortBy === 'room_desc') {
@@ -208,29 +190,6 @@ export function findClassrooms(
       if (diff !== 0) return diff;
       return a.room.localeCompare(b.room, undefined, { numeric: true });
     }
-    // Default room_asc
     return a.room.localeCompare(b.room, undefined, { numeric: true });
   });
-}
-
-// Backward-compatible alias
-export function findAvailableClassrooms(
-  timetables,
-  day,
-  fromTime24,
-  toTime24,
-  category = 'all',
-  searchQuery = '',
-  sortBy = 'room_asc'
-) {
-  return findClassrooms(
-    timetables,
-    day,
-    fromTime24,
-    toTime24,
-    category,
-    searchQuery,
-    'free',
-    sortBy
-  );
 }
