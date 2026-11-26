@@ -29,7 +29,7 @@
       .gap-step3 { animation: gapStep3 6s infinite; }
       .gap-best { animation: gapBest 6s infinite; }
 
-      /* Card 3: 10s cycle (5 themes synced across ring, label, button, accent bar & card tint) */
+      /* Card 3: 10s cycle (5 themes synced across ring, label, button, accent bar and card tint) */
       .swatch-ring { animation: moveRing 10s ease-in-out infinite; }
       .theme-fill { animation: cycleFill 10s ease-in-out infinite; }
       .theme-tint { animation: cycleTint 10s ease-in-out infinite; }
