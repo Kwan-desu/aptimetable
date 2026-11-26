@@ -1,10 +1,64 @@
-import { parseTimeToMinutes, getWeekKey } from './api';
+import { parseTimeToMinutes, getWeekKey } from './api.js';
 
 export const LAB_CLOSE_MINUTES = 19 * 60; // 19:00
 
 export function isLabRoom(room) {
   if (!room) return false;
   return room.toUpperCase().includes('LAB');
+}
+
+function tokenizeRoomText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .match(/[a-z]+|\d+/g) || [];
+}
+
+function normalizeToken(token) {
+  return /^\d+$/.test(token) ? String(Number(token)) : token;
+}
+
+/**
+ * Flexible room search that matches shorthand like "b 8 9", "b89", "b-8-9", or "aud 1"
+ * against formatted campus room names like "B-08-09" or "Auditorium 1".
+ */
+export function matchesRoomQuery(room, query) {
+  if (!room || !query) return false;
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+
+  const r = room.toLowerCase();
+  if (r.includes(q)) return true;
+
+  const roomTokens = tokenizeRoomText(r);
+  const queryTokens = tokenizeRoomText(q);
+  if (queryTokens.length === 0) return false;
+
+  const roomRawCompact = roomTokens.join('');
+  const queryRawCompact = queryTokens.join('');
+  if (roomRawCompact.includes(queryRawCompact)) return true;
+
+  const roomNormTokens = roomTokens.map(normalizeToken);
+  const queryNormTokens = queryTokens.map(normalizeToken);
+  const roomNormCompact = roomNormTokens.join('');
+  const queryNormCompact = queryNormTokens.join('');
+  if (roomNormCompact.includes(queryNormCompact)) return true;
+
+  // Ordered token match (e.g. "aud 1" -> "Auditorium 1", "b 8 9" -> "B-08-09")
+  let roomIdx = 0;
+  for (const qt of queryNormTokens) {
+    const isNum = /^\d+$/.test(qt);
+    let matched = false;
+    while (roomIdx < roomNormTokens.length) {
+      const rt = roomNormTokens[roomIdx];
+      roomIdx += 1;
+      if (isNum ? rt === qt : rt.startsWith(qt)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) return false;
+  }
+  return true;
 }
 
 export function getRoomCategory(room) {
@@ -139,7 +193,7 @@ export function findClassrooms(
 
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
-      const matchRoom = room.toLowerCase().includes(q);
+      const matchRoom = matchesRoomQuery(room, q);
       const matchCurrentClass =
         currentClass &&
         ((currentClass.MODULE_NAME || '').toLowerCase().includes(q) ||

@@ -20,6 +20,7 @@ import {
 } from '../utils/api';
 import { exportToICS } from '../utils/calendar';
 import { findNearbyFreeRooms } from '../utils/proximity';
+import { matchesRoomQuery } from '../utils/classroom';
 
 const SCHOOL_DAYS = [
   { key: 'MON', label: 'Monday', short: 'Mon' },
@@ -134,7 +135,7 @@ export default function TimetableTab({
       (c) =>
         (c.MODULE_NAME || '').toUpperCase().includes(q) ||
         (c.MODID || '').toUpperCase().includes(q) ||
-        (c.ROOM || '').toUpperCase().includes(q) ||
+        matchesRoomQuery(c.ROOM || '', searchFilter) ||
         (c.NAME || '').toUpperCase().includes(q)
     );
   }, [rawIntakeClasses, searchFilter]);

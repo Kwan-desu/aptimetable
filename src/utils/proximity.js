@@ -1,5 +1,5 @@
-import { parseTimeToMinutes, getWeekKey } from './api';
-import { isLabRoom, LAB_CLOSE_MINUTES } from './classroom';
+import { parseTimeToMinutes, getWeekKey } from './api.js';
+import { isLabRoom, LAB_CLOSE_MINUTES } from './classroom.js';
 
 export function parseRoomLocation(room) {
   if (!room) return { building: '', floor: '' };

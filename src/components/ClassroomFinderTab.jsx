@@ -293,7 +293,7 @@ export default function ClassroomFinderTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search rooms, modules, or lecturers"
-              placeholder="Search room, module, or lecturer"
+              placeholder="Search room (e.g. b89, b 8 6), module, or lecturer"
               className="w-full h-9 pl-9 pr-9 rounded-lg text-sm bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
             />
             {searchQuery && (

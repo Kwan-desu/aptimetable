@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="100%" role="img" aria-label="APTimetable Interactive Feature Preview">
+  <defs>
+    <linearGradient id="panelBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#11131C"/>
+      <stop offset="100%" stop-color="#161925"/>
+    </linearGradient>
+    <style>
+      .heading { font: 600 15px 'Plus Jakarta Sans', -apple-system, sans-serif; fill: #F8FAFC; }
+      .label { font: 500 12px 'Plus Jakarta Sans', -apple-system, sans-serif; fill: #94A3B8; }
+      .small { font: 500 11px 'Plus Jakarta Sans', -apple-system, sans-serif; fill: #CBD5E1; }
+      .mono { font: 500 12px 'JetBrains Mono', ui-monospace, monospace; }
+      .caret { animation: blink 1s step-end infinite; }
+      .query-1 { animation: showQ1 6s infinite; }
+      .query-2 { animation: showQ2 6s infinite; }
+      .query-3 { animation: showQ3 6s infinite; }
+      .swatch-ring { animation: moveRing 5s ease-in-out infinite; }
+      .status-glow { animation: softPulse 2.4s ease-in-out infinite; }
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0; }
+      }
+      @keyframes showQ1 {
+        0%, 30% { opacity: 1; }
+        33%, 100% { opacity: 0; }
+      }
+      @keyframes showQ2 {
+        0%, 33% { opacity: 0; }
+        36%, 63% { opacity: 1; }
+        66%, 100% { opacity: 0; }
+      }
+      @keyframes showQ3 {
+        0%, 66% { opacity: 0; }
+        69%, 96% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @keyframes moveRing {
+        0%, 16% { transform: translateX(0px); }
+        20%, 36% { transform: translateX(48px); }
+        40%, 56% { transform: translateX(96px); }
+        60%, 76% { transform: translateX(144px); }
+        80%, 96% { transform: translateX(192px); }
+        100% { transform: translateX(0px); }
+      }
+      @keyframes softPulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.45; }
+      }
+    </style>
+  </defs>
+
+  <!-- Outer Container -->
+  <rect width="1200" height="360" rx="18" fill="url(#panelBg)" stroke="#FFFFFF" stroke-opacity="0.08"/>
+
+  <!-- Card 1: Shorthand Classroom Finder -->
+  <g transform="translate(28, 28)">
+    <rect width="364" height="304" rx="14" fill="#1B2030" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="20" y="34" class="heading">Shorthand Classroom Finder</text>
+    <text x="20" y="54" class="label">Type fast — matches full campus codes</text>
+
+    <!-- Animated Search Box -->
+    <rect x="20" y="72" width="324" height="40" rx="10" fill="#111420" stroke="#6366F1" stroke-opacity="0.6"/>
+    <text x="34" y="96" class="mono" fill="#64748B">Search:</text>
+
+    <g class="query-1">
+      <text x="92" y="96" class="mono" fill="#F8FAFC">b89</text>
+      <rect class="caret" x="118" y="83" width="2" height="16" fill="#818CF8"/>
+    </g>
+    <g class="query-2">
+      <text x="92" y="96" class="mono" fill="#F8FAFC">b 8 6</text>
+      <rect class="caret" x="132" y="83" width="2" height="16" fill="#818CF8"/>
+    </g>
+    <g class="query-3">
+      <text x="92" y="96" class="mono" fill="#F8FAFC">aud 1</text>
+      <rect class="caret" x="132" y="83" width="2" height="16" fill="#818CF8"/>
+    </g>
+
+    <!-- Result Cards -->
+    <g transform="translate(20, 128)">
+      <rect width="324" height="48" rx="10" fill="#152826" stroke="#34D399" stroke-opacity="0.35"/>
+      <circle class="status-glow" cx="18" cy="24" r="4" fill="#34D399"/>
+      <text x="32" y="22" class="mono" fill="#F8FAFC">B-08-09</text>
+      <text x="32" y="38" class="label">Available · Free for 2h 15m</text>
+      <rect x="246" y="12" width="66" height="22" rx="6" fill="#065F46"/>
+      <text x="259" y="27" class="small" fill="#A7F3D0">Open</text>
+    </g>
+
+    <g transform="translate(20, 186)">
+      <rect width="324" height="48" rx="10" fill="#161A29" stroke="#FFFFFF" stroke-opacity="0.07"/>
+      <circle cx="18" cy="24" r="4" fill="#34D399"/>
+      <text x="32" y="22" class="mono" fill="#E2E8F0">B-08-06</text>
+      <text x="32" y="38" class="label">Available · Free all afternoon</text>
+      <rect x="246" y="12" width="66" height="22" rx="6" fill="#065F46"/>
+      <text x="259" y="27" class="small" fill="#A7F3D0">Open</text>
+    </g>
+
+    <g transform="translate(20, 244)">
+      <rect width="324" height="44" rx="10" fill="#161A29" stroke="#FFFFFF" stroke-opacity="0.07"/>
+      <circle cx="18" cy="22" r="4" fill="#F59E0B"/>
+      <text x="32" y="20" class="mono" fill="#E2E8F0">Auditorium 1</text>
+      <text x="32" y="35" class="label">In session until 11:30 AM</text>
+    </g>
+  </g>
+
+  <!-- Card 2: Smart Study Gap Planner -->
+  <g transform="translate(418, 28)">
+    <rect width="364" height="304" rx="14" fill="#1B2030" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="20" y="34" class="heading">Smart Gap &amp; Proximity Ranker</text>
+    <text x="20" y="54" class="label">Detects gaps ≥ 20m &amp; respects 7 PM lab hours</text>
+
+    <!-- Timeline -->
+    <line x1="34" y1="92" x2="34" y2="268" stroke="#334155" stroke-width="2" stroke-dasharray="4 4"/>
+
+    <!-- Previous class -->
+    <circle cx="34" cy="98" r="6" fill="#818CF8"/>
+    <rect x="52" y="76" width="292" height="46" rx="10" fill="#232940"/>
+    <text x="66" y="96" class="small" fill="#F8FAFC">Ends 10:30 AM · Room B-05-03</text>
+    <text x="66" y="113" class="mono" fill="#94A3B8">Block B · Floor 5</text>
+
+    <!-- Gap ranker box -->
+    <circle class="status-glow" cx="34" cy="168" r="6" fill="#34D399"/>
+    <rect x="52" y="136" width="292" height="78" rx="10" fill="#172B27" stroke="#34D399" stroke-opacity="0.4"/>
+    <text x="66" y="158" class="small" fill="#A7F3D0">1h 30m break · Best nearby rooms</text>
+    <text x="66" y="178" class="mono" fill="#F8FAFC">1. B-05-07  (Same floor · 2h free)</text>
+    <text x="66" y="198" class="mono" fill="#CBD5E1">2. B-06-02  (Same block · 1.5h free)</text>
+
+    <!-- Next class -->
+    <circle cx="34" cy="250" r="6" fill="#818CF8"/>
+    <rect x="52" y="228" width="292" height="46" rx="10" fill="#232940"/>
+    <text x="66" y="248" class="small" fill="#F8FAFC">Next 12:00 PM · Room B-06-04</text>
+    <text x="66" y="265" class="mono" fill="#94A3B8">Auto-updates status every 30s</text>
+  </g>
+
+  <!-- Card 3: 5 Dynamic Themes + Calendar Export -->
+  <g transform="translate(808, 28)">
+    <rect width="364" height="304" rx="14" fill="#1B2030" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <text x="20" y="34" class="heading">5 Palettes &amp; Instant Sync</text>
+    <text x="20" y="54" class="label">Light, Dark &amp; System themes + .ics export</text>
+
+    <!-- Animated Theme Swatch Selector -->
+    <g transform="translate(28, 86)">
+      <circle cx="16" cy="16" r="15" fill="#4F46E5"/>
+      <circle cx="64" cy="16" r="15" fill="#059669"/>
+      <circle cx="112" cy="16" r="15" fill="#E11D48"/>
+      <circle cx="160" cy="16" r="15" fill="#D97706"/>
+      <circle cx="208" cy="16" r="15" fill="#7C3AED"/>
+      <circle class="swatch-ring" cx="16" cy="16" r="20" fill="none" stroke="#F8FAFC" stroke-width="2"/>
+    </g>
+
+    <!-- Export & Controls Preview -->
+    <g transform="translate(20, 146)">
+      <rect width="324" height="44" rx="10" fill="#232940" stroke="#FFFFFF" stroke-opacity="0.07"/>
+      <text x="16" y="27" class="small" fill="#E2E8F0">Export Week (.ics) &amp; Google Calendar</text>
+    </g>
+    <g transform="translate(20, 200)">
+      <rect width="324" height="44" rx="10" fill="#232940" stroke="#FFFFFF" stroke-opacity="0.07"/>
+      <text x="16" y="27" class="small" fill="#E2E8F0">Sort by Time, Module A–Z, or Room</text>
+    </g>
+    <g transform="translate(20, 254)">
+      <rect width="324" height="34" rx="8" fill="#131724"/>
+      <text x="16" y="21" class="mono" fill="#94A3B8">Zero-scroll 5-day grid · Offline cache</text>
+    </g>
+  </g>
+</svg>
