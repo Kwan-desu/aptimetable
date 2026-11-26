@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, RefreshCw, Calendar, DoorOpen, Compass } from 'lucide-react';
+import { Settings, RefreshCw, Calendar, DoorOpen, Compass, Download } from 'lucide-react';
 
 export default function Header({
   activeTab,
@@ -8,13 +8,15 @@ export default function Header({
   onRefresh,
   loading,
   selectedIntake,
-  onOpenIntakeModal
+  onOpenIntakeModal,
+  canInstall,
+  onInstall
 }) {
   return (
-    <header className="sticky top-0 z-40 w-full bg-[var(--md-sys-color-surface)]/95 backdrop-blur-sm border-b border-[var(--md-sys-color-outline-variant)]/40 transition-colors duration-150">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full bg-[var(--md-sys-color-surface)]/95 backdrop-blur-sm border-b border-[var(--md-sys-color-outline-variant)]/40 pt-[env(safe-area-inset-top)] transition-colors duration-150">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-3">
         {/* Brand & Active Intake */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <div className="flex items-center gap-2.5 shrink-0">
             <div
               className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
@@ -33,10 +35,10 @@ export default function Header({
             type="button"
             onClick={onOpenIntakeModal}
             title="Switch course intake code"
-            className="flex items-center gap-2 h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-xs font-medium border border-[var(--md-sys-color-outline-variant)]/50 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] min-w-0"
+            className="flex items-center gap-2 h-10 md:h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-xs font-medium border border-[var(--md-sys-color-outline-variant)]/50 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] min-w-0"
           >
             <Compass className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span className="font-mono-tabular truncate max-w-[140px] sm:max-w-[200px]">
+            <span className="font-mono-tabular truncate max-w-[155px] sm:max-w-[200px]">
               {selectedIntake || 'Select intake'}
             </span>
           </button>
@@ -78,6 +80,19 @@ export default function Header({
 
         {/* Utility Actions */}
         <div className="flex items-center gap-1">
+          {canInstall && (
+            <button
+              type="button"
+              onClick={onInstall}
+              aria-label="Install APTimetable app"
+              title="Install app"
+              className="inline-flex items-center gap-1.5 h-10 md:h-9 px-2.5 md:px-3 rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:opacity-90 text-xs font-medium transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+            >
+              <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden sm:inline">Install</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onRefresh}
@@ -98,7 +113,7 @@ export default function Header({
             onClick={onOpenSettings}
             aria-label="Open settings"
             title="Settings"
-            className="w-10 h-10 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+            className="hidden md:inline-flex w-10 h-10 rounded-lg items-center justify-center hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
           >
             <Settings className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           </button>

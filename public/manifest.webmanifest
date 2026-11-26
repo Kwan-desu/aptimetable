@@ -1,0 +1,40 @@
+{
+  "name": "APTimetable — APU Campus Timetable & Classroom Finder",
+  "short_name": "APTimetable",
+  "description": "Daily timetable viewer, study gap planner, and free classroom finder for Asia Pacific University students.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#131316",
+  "theme_color": "#3949AB",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Student Timetable",
+      "short_name": "Timetable",
+      "url": "./?tab=timetable",
+      "icons": [{ "src": "./favicon.png", "sizes": "512x512", "type": "image/png" }]
+    },
+    {
+      "name": "Classroom Finder",
+      "short_name": "Rooms",
+      "url": "./?tab=classroom",
+      "icons": [{ "src": "./favicon.png", "sizes": "512x512", "type": "image/png" }]
+    }
+  ]
+}

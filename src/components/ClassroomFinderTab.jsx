@@ -234,27 +234,29 @@ export default function ClassroomFinderTab({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <input
-              type="time"
-              value={fromTime}
-              onChange={(e) => setFromTime(e.target.value)}
-              aria-label="From time"
-              className="h-9 px-2.5 rounded-lg font-mono-tabular text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
-            />
-            <span className="text-xs text-[var(--md-sys-color-outline)]">to</span>
-            <input
-              type="time"
-              value={toTime}
-              onChange={(e) => setToTime(e.target.value)}
-              aria-label="To time"
-              aria-invalid={isTimeRangeInvalid}
-              className={`h-9 px-2.5 rounded-lg font-mono-tabular text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] ${
-                isTimeRangeInvalid ? 'border-rose-500' : 'border-[var(--md-sys-color-outline-variant)]/50'
-              }`}
-            />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="time"
+                value={fromTime}
+                onChange={(e) => setFromTime(e.target.value)}
+                aria-label="From time"
+                className="flex-1 sm:flex-none h-10 sm:h-9 px-2.5 rounded-lg font-mono-tabular text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
+              />
+              <span className="text-xs text-[var(--md-sys-color-outline)]">to</span>
+              <input
+                type="time"
+                value={toTime}
+                onChange={(e) => setToTime(e.target.value)}
+                aria-label="To time"
+                aria-invalid={isTimeRangeInvalid}
+                className={`flex-1 sm:flex-none h-10 sm:h-9 px-2.5 rounded-lg font-mono-tabular text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] ${
+                  isTimeRangeInvalid ? 'border-rose-500' : 'border-[var(--md-sys-color-outline-variant)]/50'
+                }`}
+              />
+            </div>
 
-            <div className="hidden sm:flex items-center gap-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {[
                 { id: 'now', label: 'Now' },
                 { id: 'morning', label: 'Morning' },
@@ -265,7 +267,7 @@ export default function ClassroomFinderTab({
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id)}
-                  className="h-8 px-2.5 rounded-lg text-xs font-medium bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors duration-150 cursor-pointer"
+                  className="h-9 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs font-medium shrink-0 bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors duration-150 cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -284,7 +286,7 @@ export default function ClassroomFinderTab({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
           <div className="md:col-span-2 relative">
             <Search
-              className="w-4 h-4 absolute left-3 top-2.5 text-[var(--md-sys-color-outline)]"
+              className="w-4 h-4 absolute left-3 top-3 sm:top-2.5 text-[var(--md-sys-color-outline)]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -294,21 +296,21 @@ export default function ClassroomFinderTab({
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search rooms, modules, or lecturers"
               placeholder="Search room (e.g. b89, b 8 6), module, or lecturer"
-              className="w-full h-9 pl-9 pr-9 rounded-lg text-sm bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
+              className="w-full h-10 sm:h-9 pl-9 pr-9 rounded-lg text-sm bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-2.5 text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                className="absolute right-2.5 top-3 sm:top-2.5 text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50">
+          <div className="flex items-center gap-2 h-10 sm:h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50">
             <ArrowUpDown className="w-4 h-4 text-[var(--md-sys-color-outline)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <select
               value={sortBy}

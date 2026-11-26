@@ -27,17 +27,20 @@ export default function RoomModal({ room, day, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/55 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[85dvh] flex flex-col rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--md-sys-color-outline-variant)]/50 shadow-xl overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--md-sys-color-surface)] border-t sm:border border-[var(--md-sys-color-outline-variant)]/50 shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)]">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 bg-[var(--md-sys-color-surface-container-low)]" aria-hidden="true">
+          <span className="w-9 h-1 rounded-full bg-[var(--md-sys-color-outline-variant)]" />
+        </div>
+        <div className="px-5 py-3.5 sm:py-4 flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)]">
           <div className="flex items-center gap-3">
             <div
               className="w-9 h-9 rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center"
@@ -117,11 +120,11 @@ export default function RoomModal({ room, day, onClose }) {
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)] flex justify-end">
+        <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-lg text-xs font-medium bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95 transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+            className="h-10 sm:h-9 px-4 rounded-lg text-xs font-medium bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95 transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
           >
             Close
           </button>

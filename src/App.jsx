@@ -9,20 +9,81 @@ import { AlertCircle, Star } from 'lucide-react';
 
 const PALETTES = ['theme-indigo', 'theme-emerald', 'theme-rose', 'theme-amber', 'theme-violet'];
 
+function getInitialTab() {
+  try {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab === 'classroom' || tab === 'timetable') return tab;
+  } catch {
+    // ignore invalid URL
+  }
+  return 'timetable';
+}
+
 export default function App() {
   const [allTimetables, setAllTimetables] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('timetable');
+  const [activeTab, setActiveTab] = useState(getInitialTab);
   const [intakeModalTrigger, setIntakeModalTrigger] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [now, setNow] = useState(() => new Date());
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  });
 
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('theme_mode') || 'system');
   const [colorPalette, setColorPalette] = useState(() => localStorage.getItem('theme_palette') || 'indigo');
   const [selectedIntake, setSelectedIntake] = useState(() => localStorage.getItem('last_intake') || '');
   const [selectedWeekKey, setSelectedWeekKey] = useState('');
+
+  // Capture PWA install prompt (desktop Chrome/Edge & Android)
+  useEffect(() => {
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const handleInstalled = () => {
+      setInstallPrompt(null);
+      setIsInstalled(true);
+      setToast('APTimetable installed on your device');
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = useCallback(async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  }, [installPrompt]);
+
+  // Desktop keyboard shortcuts: 1 = Timetable, 2 = Classroom finder
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.key === '1') setActiveTab('timetable');
+      if (e.key === '2') setActiveTab('classroom');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Keep live class status fresh every 30 seconds
   useEffect(() => {
@@ -37,7 +98,7 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Sync theme mode (light/dark/system) and palette class to document root
+  // Sync theme mode (light/dark/system), palette class, and PWA theme-color meta
   useEffect(() => {
     const root = document.documentElement;
     PALETTES.forEach((p) => root.classList.remove(p));
@@ -48,6 +109,11 @@ export default function App() {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const isDark = themeMode === 'dark' || (themeMode === 'system' && prefersDark);
       root.classList.toggle('dark', isDark);
+      const surfaceColor = getComputedStyle(root).getPropertyValue('--md-sys-color-surface').trim();
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta && surfaceColor) {
+        themeMeta.setAttribute('content', surfaceColor);
+      }
     };
 
     updateDarkMode();
@@ -119,14 +185,14 @@ export default function App() {
         loading={loading}
         selectedIntake={selectedIntake}
         onOpenIntakeModal={handleOpenIntakeModal}
+        canInstall={Boolean(installPrompt) && !isInstalled}
+        onInstall={handleInstallApp}
       />
 
       <main
         id="main-content"
-        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5"
+        className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-4 sm:space-y-5"
       >
-        <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
-
         {error && (
           <div
             role="alert"
@@ -183,7 +249,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] text-sm font-medium shadow-lg"
+          className="fixed bottom-20 md:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-50 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] text-sm font-medium shadow-lg text-center sm:text-left"
         >
           {toast}
         </div>
@@ -200,21 +266,31 @@ export default function App() {
         onOpenIntakeDialog={handleOpenIntakeModal}
         onRefresh={() => loadData(true)}
         loading={loading}
+        canInstall={Boolean(installPrompt) && !isInstalled}
+        isInstalled={isInstalled}
+        onInstall={handleInstallApp}
       />
 
-      <footer className="mt-12 py-6 border-t border-[var(--md-sys-color-outline-variant)]/40">
+      <footer className="mt-4 md:mt-12 pt-5 pb-24 md:py-6 border-t border-[var(--md-sys-color-outline-variant)]/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center">
           <a
             href="https://github.com/Kwan-desu/aptimetable"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/50 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+            className="inline-flex items-center gap-2 h-10 md:h-9 px-3.5 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/50 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
           >
             <Star className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" strokeWidth={1.75} aria-hidden="true" />
             <span>Leave a star on GitHub</span>
           </a>
         </div>
       </footer>
+
+      {/* Fixed Mobile Bottom Navigation */}
+      <Navbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+      />
     </div>
   );
 }

@@ -353,7 +353,7 @@ export default function TimetableTab({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
             <div className="relative flex-1 max-w-md">
               <Search
-                className="w-4 h-4 absolute left-3 top-2.5 text-[var(--md-sys-color-outline)]"
+                className="w-4 h-4 absolute left-3 top-3 sm:top-2.5 text-[var(--md-sys-color-outline)]"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -363,21 +363,21 @@ export default function TimetableTab({
                 onChange={(e) => setSearchFilter(e.target.value)}
                 aria-label="Filter timetable classes"
                 placeholder="Filter by module, lecturer, or room"
-                className="w-full h-9 pl-9 pr-8 rounded-lg text-sm bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
+                className="w-full h-10 sm:h-9 pl-9 pr-8 rounded-lg text-sm bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-outline)]"
               />
               {searchFilter && (
                 <button
                   type="button"
                   onClick={() => setSearchFilter('')}
                   aria-label="Clear filter"
-                  className="absolute right-2.5 top-2.5 text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                  className="absolute right-2.5 top-3 sm:top-2.5 text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            <div className="inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50">
+            <div className="inline-flex items-center gap-2 h-10 sm:h-9 px-3 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50">
               <ArrowUpDown className="w-4 h-4 text-[var(--md-sys-color-outline)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <select
                 value={sortOption}
@@ -531,20 +531,23 @@ export default function TimetableTab({
         </section>
       )}
 
-      {/* Intake Selector Modal */}
+      {/* Intake Selector Modal (bottom sheet on mobile, dialog on desktop) */}
       {showIntakeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/55 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/55 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="intake-dialog-title"
           onClick={() => setShowIntakeModal(false)}
         >
           <div
-            className="w-full max-w-lg max-h-[85dvh] flex flex-col rounded-2xl bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]/50 shadow-xl overflow-hidden"
+            className="w-full sm:max-w-lg max-h-[85dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] border-t sm:border border-[var(--md-sys-color-outline-variant)]/50 shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[var(--md-sys-color-outline-variant)]/40 flex items-center justify-between">
+            <div className="sm:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
+              <span className="w-9 h-1 rounded-full bg-[var(--md-sys-color-outline-variant)]" />
+            </div>
+            <div className="px-5 py-3.5 sm:py-4 border-b border-[var(--md-sys-color-outline-variant)]/40 flex items-center justify-between">
               <div>
                 <h2 id="intake-dialog-title" className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
                   Select course intake
@@ -557,13 +560,13 @@ export default function TimetableTab({
                 type="button"
                 onClick={() => setShowIntakeModal(false)}
                 aria-label="Close dialog"
-                className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
               >
                 <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="p-5 space-y-3">
+            <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 space-y-3">
               <div className="relative">
                 <Search
                   className="w-4 h-4 absolute left-3 top-3 text-[var(--md-sys-color-outline)]"

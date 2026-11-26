@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X, Sun, Moon, Laptop, RefreshCw, Check, Sliders } from 'lucide-react';
+import { X, Sun, Moon, Laptop, RefreshCw, Check, Sliders, Download, Smartphone } from 'lucide-react';
 
 const PALETTES = [
   { key: 'indigo', name: 'Indigo', desc: 'Deep blue and slate', primaryColor: '#3949AB', secondaryColor: '#E3E7FD' },
@@ -19,7 +19,10 @@ export default function SettingsModal({
   selectedIntake,
   onOpenIntakeDialog,
   onRefresh,
-  loading
+  loading,
+  canInstall,
+  isInstalled,
+  onInstall
 }) {
   useEffect(() => {
     if (!isOpen) return;
@@ -39,17 +42,21 @@ export default function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-black/55 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-dialog-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]/50 shadow-xl overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] border-t sm:border border-[var(--md-sys-color-outline-variant)]/50 shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[var(--md-sys-color-outline-variant)]/40 flex items-center justify-between">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1" aria-hidden="true">
+          <span className="w-9 h-1 rounded-full bg-[var(--md-sys-color-outline-variant)]" />
+        </div>
+
+        <div className="px-5 py-3.5 sm:py-4 border-b border-[var(--md-sys-color-outline-variant)]/40 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div
               className="w-9 h-9 rounded-lg bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center"
@@ -62,7 +69,7 @@ export default function SettingsModal({
                 Preferences
               </h2>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                Theme, accent palette, and timetable sync
+                Theme, accent palette, and app install
               </p>
             </div>
           </div>
@@ -70,7 +77,7 @@ export default function SettingsModal({
             type="button"
             onClick={onClose}
             aria-label="Close preferences"
-            className="w-9 h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
           >
             <X className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -96,7 +103,7 @@ export default function SettingsModal({
                     type="button"
                     onClick={() => setThemeMode(m.id)}
                     aria-pressed={active}
-                    className={`h-9 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
+                    className={`h-10 sm:h-9 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                       active
                         ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs'
                         : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
@@ -155,6 +162,42 @@ export default function SettingsModal({
             </div>
           </section>
 
+          {/* Install as App (PWA) */}
+          <section className="space-y-2.5">
+            <h3 className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              Install app (Desktop &amp; Mobile)
+            </h3>
+            <div className="p-4 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/40 space-y-3">
+              {isInstalled ? (
+                <div className="flex items-center gap-2.5 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                  <Check className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>APTimetable is installed on this device</span>
+                </div>
+              ) : canInstall ? (
+                <>
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                    Install APTimetable for full-screen mobile navigation, desktop window mode, and offline timetable access.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onInstall}
+                    className="w-full h-10 sm:h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-medium flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                  >
+                    <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Install APTimetable</span>
+                  </button>
+                </>
+              ) : (
+                <div className="flex items-start gap-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                  <Smartphone className="w-4 h-4 text-[var(--md-sys-color-outline)] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    On iPhone/iPad, tap Share then &ldquo;Add to Home Screen&rdquo;. On desktop Chrome or Edge, click the install icon in the address bar.
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
+
           {/* Course Intake & Sync */}
           <section className="space-y-2.5">
             <h3 className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
@@ -174,7 +217,7 @@ export default function SettingsModal({
                     onClose();
                     onOpenIntakeDialog();
                   }}
-                  className="h-8 px-3 rounded-lg text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                  className="h-9 sm:h-8 px-3 rounded-lg text-xs font-medium bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]/50 hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
                 >
                   Change intake
                 </button>
@@ -184,7 +227,7 @@ export default function SettingsModal({
                 type="button"
                 onClick={onRefresh}
                 disabled={loading}
-                className="w-full h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-medium flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                className="w-full h-10 sm:h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-medium flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />
                 <span>{loading ? 'Refreshing...' : 'Refresh timetable data'}</span>
@@ -193,12 +236,13 @@ export default function SettingsModal({
           </section>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-between text-xs text-[var(--md-sys-color-outline)]">
-          <span>APTimetable</span>
+        <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-between text-xs text-[var(--md-sys-color-outline)]">
+          <span className="hidden sm:inline">Shortcuts: 1 Timetable · 2 Rooms</span>
+          <span className="sm:hidden">APTimetable</span>
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-medium hover:opacity-95 transition-opacity duration-150 cursor-pointer"
+            className="h-10 sm:h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-medium hover:opacity-95 transition-opacity duration-150 cursor-pointer"
           >
             Done
           </button>
