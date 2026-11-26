@@ -137,10 +137,12 @@ export function findClassrooms(
     );
 
     let isOccupied = false;
+    let occupancyType = 'free'; // 'free' | 'upcoming' | 'in_session' | 'closed'
     let currentClass = null;
 
-    if (isLabRoom(room) && (startMins >= LAB_CLOSE_MINUTES || endMins > LAB_CLOSE_MINUTES)) {
+    if (isLabRoom(room) && startMins >= LAB_CLOSE_MINUTES) {
       isOccupied = true;
+      occupancyType = 'closed';
       currentClass = {
         MODULE_NAME: 'Lab closed after 19:00',
         TIME_FROM: '19:00',
@@ -151,15 +153,43 @@ export function findClassrooms(
     }
 
     if (!isOccupied) {
+      // First check if a class is actively running at the start of the window
       for (const cls of sortedClassesToday) {
         const classStart = parseTimeToMinutes(cls.TIME_FROM);
         const classEnd = parseTimeToMinutes(cls.TIME_TO);
-        if (startMins < classEnd && endMins > classStart) {
+        if (classStart <= startMins && startMins < classEnd) {
           isOccupied = true;
+          occupancyType = 'in_session';
           currentClass = cls;
           break;
         }
       }
+    }
+
+    if (!isOccupied) {
+      // Otherwise check if a class starts later inside the selected window
+      for (const cls of sortedClassesToday) {
+        const classStart = parseTimeToMinutes(cls.TIME_FROM);
+        const classEnd = parseTimeToMinutes(cls.TIME_TO);
+        if (startMins < classStart && classStart < endMins && startMins < classEnd) {
+          isOccupied = true;
+          occupancyType = 'upcoming';
+          currentClass = cls;
+          break;
+        }
+      }
+    }
+
+    if (!isOccupied && isLabRoom(room) && endMins > LAB_CLOSE_MINUTES) {
+      isOccupied = true;
+      occupancyType = 'upcoming';
+      currentClass = {
+        MODULE_NAME: 'Lab closes at 19:00',
+        TIME_FROM: '19:00',
+        TIME_TO: '23:59',
+        NAME: 'Campus facility hours',
+        INTAKE: 'CLOSING'
+      };
     }
 
     const referenceEnd =
@@ -182,7 +212,9 @@ export function findClassrooms(
     if (!isOccupied) {
       const dayCloseMins = isLabRoom(room) ? LAB_CLOSE_MINUTES : 24 * 60;
       const freeUntilMins = nextClass ? Math.min(nextClass.startMins, dayCloseMins) : dayCloseMins;
-      freeDurationMins = Math.max(0, freeUntilMins - endMins);
+      freeDurationMins = Math.max(0, freeUntilMins - startMins);
+    } else if (occupancyType === 'upcoming' && currentClass && currentClass.TIME_FROM) {
+      freeDurationMins = Math.max(0, parseTimeToMinutes(currentClass.TIME_FROM) - startMins);
     }
 
     const roomStatus = isOccupied ? 'occupied' : 'free';
@@ -217,6 +249,7 @@ export function findClassrooms(
       room,
       category: roomCategory,
       status: roomStatus,
+      occupancyType,
       isOccupied,
       currentClass,
       nextClass,

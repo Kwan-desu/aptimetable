@@ -227,7 +227,7 @@ export default function ClassroomFinderTab({
                 className={`w-1.5 h-1.5 rounded-full ${statusFilter === 'occupied' ? 'bg-white' : 'bg-amber-500'}`}
                 aria-hidden="true"
               />
-              <span>In session</span>
+              <span>Occupied</span>
               <span className={`font-mono-tabular ${statusFilter === 'occupied' ? 'text-white/85' : 'text-[var(--md-sys-color-outline)]'}`}>
                 {stats.occupied}
               </span>
@@ -319,7 +319,7 @@ export default function ClassroomFinderTab({
               <option value="room_asc">Room name (A–Z)</option>
               <option value="room_desc">Room name (Z–A)</option>
               <option value="longest_free">Longest free time</option>
-              <option value="occupied_first">In session first</option>
+              <option value="occupied_first">Occupied first</option>
               <option value="category">Space type</option>
             </select>
           </div>
@@ -334,7 +334,7 @@ export default function ClassroomFinderTab({
             {displayedRooms.length === 1 ? 'room' : 'rooms'}
           </h2>
           <span className="font-mono-tabular text-xs text-[var(--md-sys-color-outline)]">
-            {selectedDay} · {fromTime}–{toTime} · {stats.free} free, {stats.occupied} in session
+            {selectedDay} · {fromTime}–{toTime} · {stats.free} free, {stats.occupied} occupied
           </span>
         </div>
 
@@ -375,6 +375,8 @@ export default function ClassroomFinderTab({
         >
           {displayedRooms.map((room) => {
             const isFree = room.status === 'free';
+            const isUpcoming = room.occupancyType === 'upcoming';
+            const isClosed = room.occupancyType === 'closed';
             const durationMins = Number(room.freeDurationMins) || 0;
             const freeHours = Math.floor(durationMins / 60);
             const freeMins = durationMins % 60;
@@ -386,6 +388,17 @@ export default function ClassroomFinderTab({
                 : freeMins > 0
                 ? `${freeMins}m free`
                 : 'Free now';
+            const upcomingBadgeText =
+              durationMins > 0
+                ? `Free ${freeHours > 0 ? `${freeHours}h ` : ''}${freeMins > 0 ? `${freeMins}m` : ''}`.trim()
+                : `Starts ${room.currentClass?.TIME_FROM || ''}`;
+            const statusAriaLabel = isFree
+              ? freeText
+              : isClosed
+              ? 'Closed'
+              : isUpcoming
+              ? `${upcomingBadgeText}, class at ${room.currentClass?.TIME_FROM || ''}`
+              : 'In session';
 
             const catLabel =
               room.category === 'laboratory'
@@ -406,10 +419,12 @@ export default function ClassroomFinderTab({
                     setInspectingRoom(room);
                   }
                 }}
-                aria-label={`View schedule for ${room.room}, ${isFree ? freeText : 'In session'}`}
+                aria-label={`View schedule for ${room.room}, ${statusAriaLabel}`}
                 className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer flex flex-col justify-between space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] ${
                   isFree
                     ? 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)]/50 hover:border-[var(--md-sys-color-outline-variant)]'
+                    : isUpcoming
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-primary)]/35 hover:border-[var(--md-sys-color-primary)]/60'
                     : 'bg-[var(--md-sys-color-surface-container-low)] border-amber-500/35 hover:border-amber-500/60'
                 }`}
               >
@@ -428,6 +443,16 @@ export default function ClassroomFinderTab({
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
                       <span className="font-mono-tabular">{freeText}</span>
                     </span>
+                  ) : isUpcoming ? (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-medium shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] shrink-0" aria-hidden="true" />
+                      <span className="font-mono-tabular">{upcomingBadgeText}</span>
+                    </span>
+                  ) : isClosed ? (
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] text-xs font-medium shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-outline)] shrink-0" aria-hidden="true" />
+                      <span>Closed</span>
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs font-medium shrink-0">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
@@ -439,10 +464,19 @@ export default function ClassroomFinderTab({
                 <div className="p-3 rounded-lg bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/30 space-y-1 text-xs">
                   {room.isOccupied && room.currentClass ? (
                     <>
-                      <div className="flex items-center justify-between gap-2 text-amber-700 dark:text-amber-400 font-medium">
+                      <div
+                        className={`flex items-center justify-between gap-2 font-medium ${
+                          isUpcoming
+                            ? 'text-[var(--md-sys-color-primary)]'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
                         <span className="font-mono-tabular flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>{room.currentClass.TIME_FROM}–{room.currentClass.TIME_TO}</span>
+                          <span>
+                            {isUpcoming ? 'Starts ' : ''}
+                            {room.currentClass.TIME_FROM}–{room.currentClass.TIME_TO}
+                          </span>
                         </span>
                         {room.currentClass.INTAKE && (
                           <span className="font-mono-tabular text-[11px] truncate">
