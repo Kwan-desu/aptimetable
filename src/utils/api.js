@@ -1,6 +1,7 @@
-const CACHE_KEY = 'apu_timetable_cache';
-const CACHE_TIME_KEY = 'apu_timetable_cache_time';
-const CACHE_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
+import { loadTimetableCache, saveTimetableCache } from './offlineCache';
+
+export const CACHE_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
+const FETCH_TIMEOUT_MS = 15_000;
 
 export const DAYS_OF_WEEK = [
   { key: 'MON', label: 'Monday' },
@@ -75,34 +76,55 @@ export function getTodayInfo(now = new Date()) {
   };
 }
 
-function readCachedTimetable(ignoreExpiry = false) {
+export function isCacheFresh(updatedAt) {
+  return Boolean(updatedAt) && Date.now() - Number(updatedAt) < CACHE_EXPIRY_MS;
+}
+
+export async function getCachedWeeklyTimetable() {
+  return loadTimetableCache();
+}
+
+async function fetchJsonWithTimeout(url, forceRefresh) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (!cached) return null;
-    if (!ignoreExpiry) {
-      const cachedTime = localStorage.getItem(CACHE_TIME_KEY);
-      if (!cachedTime || Date.now() - Number(cachedTime) >= CACHE_EXPIRY_MS) {
-        return null;
-      }
-    }
-    const parsed = JSON.parse(cached);
-    return Array.isArray(parsed) ? parsed : null;
-  } catch (e) {
-    console.warn('Cache read error, clearing corrupted cache:', e);
-    try {
-      localStorage.removeItem(CACHE_KEY);
-      localStorage.removeItem(CACHE_TIME_KEY);
-    } catch {
-      // ignore storage errors
-    }
-    return null;
+    const res = await fetch(url, {
+      cache: forceRefresh ? 'no-store' : 'default',
+      signal: controller.signal
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return Array.isArray(json) ? json : null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-export async function fetchWeeklyTimetable(forceRefresh = false) {
-  if (!forceRefresh) {
-    const cached = readCachedTimetable(false);
-    if (cached) return cached;
+export async function fetchWeeklyTimetableWithMeta(forceRefresh = false) {
+  const cached = await loadTimetableCache();
+
+  if (!forceRefresh && cached && isCacheFresh(cached.updatedAt)) {
+    return {
+      data: cached.data,
+      updatedAt: cached.updatedAt,
+      fromCache: true,
+      stale: false,
+      offline: false
+    };
+  }
+
+  const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (isOffline) {
+    if (cached) {
+      return {
+        data: cached.data,
+        updatedAt: cached.updatedAt,
+        fromCache: true,
+        stale: !isCacheFresh(cached.updatedAt),
+        offline: true
+      };
+    }
+    throw new Error('You are offline and no saved timetable was found on this device.');
   }
 
   const endpoints = [
@@ -115,15 +137,10 @@ export async function fetchWeeklyTimetable(forceRefresh = false) {
 
   for (const url of endpoints) {
     try {
-      const res = await fetch(url, {
-        cache: forceRefresh ? 'no-store' : 'default'
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json)) {
-          rawData = json;
-          break;
-        }
+      const json = await fetchJsonWithTimeout(url, forceRefresh);
+      if (json) {
+        rawData = json;
+        break;
       }
     } catch (err) {
       lastError = err;
@@ -131,21 +148,33 @@ export async function fetchWeeklyTimetable(forceRefresh = false) {
   }
 
   if (!rawData) {
-    const fallbackCached = readCachedTimetable(true);
-    if (fallbackCached) {
-      return fallbackCached;
+    if (cached) {
+      return {
+        data: cached.data,
+        updatedAt: cached.updatedAt,
+        fromCache: true,
+        stale: true,
+        offline: true
+      };
     }
     throw lastError || new Error('Failed to load timetable data from server');
   }
 
-  try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(rawData));
-    localStorage.setItem(CACHE_TIME_KEY, String(Date.now()));
-  } catch (e) {
-    console.warn('Cache write quota exceeded', e);
-  }
+  const updatedAt = Date.now();
+  await saveTimetableCache(rawData, updatedAt);
 
-  return rawData;
+  return {
+    data: rawData,
+    updatedAt,
+    fromCache: false,
+    stale: false,
+    offline: false
+  };
+}
+
+export async function fetchWeeklyTimetable(forceRefresh = false) {
+  const result = await fetchWeeklyTimetableWithMeta(forceRefresh);
+  return result.data;
 }
 
 export function extractIntakes(timetables) {

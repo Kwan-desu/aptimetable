@@ -1,11 +1,18 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Header from './components/Header';
 import Navbar from './components/Navbar';
 import TimetableTab from './components/TimetableTab';
 import ClassroomFinderTab from './components/ClassroomFinderTab';
 import SettingsModal from './components/SettingsModal';
-import { fetchWeeklyTimetable, extractAvailableWeeks, getDefaultWeekKey } from './utils/api';
-import { AlertCircle, Star } from 'lucide-react';
+import {
+  fetchWeeklyTimetableWithMeta,
+  getCachedWeeklyTimetable,
+  isCacheFresh,
+  extractAvailableWeeks,
+  getDefaultWeekKey
+} from './utils/api';
+import { formatLastSynced } from './utils/offlineCache';
+import { AlertCircle, Star, WifiOff } from 'lucide-react';
 
 const PALETTES = ['theme-indigo', 'theme-emerald', 'theme-rose', 'theme-amber', 'theme-violet'];
 
@@ -22,7 +29,22 @@ function getInitialTab() {
 export default function App() {
   const [allTimetables, setAllTimetables] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const hasDataRef = useRef(false);
+  const lastSyncedRef = useRef(null);
+
+  useEffect(() => {
+    hasDataRef.current = allTimetables.length > 0;
+  }, [allTimetables.length]);
+
+  useEffect(() => {
+    lastSyncedRef.current = lastSyncedAt;
+  }, [lastSyncedAt]);
   const [activeTab, setActiveTab] = useState(getInitialTab);
   const [intakeModalTrigger, setIntakeModalTrigger] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -137,25 +159,99 @@ export default function App() {
     }
   }, [availableWeeks, selectedWeekKey]);
 
-  const loadData = useCallback(async (forceRefresh = false) => {
-    setLoading(true);
+  const loadData = useCallback(async (forceRefresh = false, { silent = false } = {}) => {
+    if (forceRefresh && typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (hasDataRef.current) {
+        setToast('Offline — showing saved timetable from this device');
+        return;
+      }
+    }
+
+    if (!hasDataRef.current && !silent) {
+      setLoading(true);
+    }
+    setSyncing(true);
     setError(null);
+
     try {
-      const data = await fetchWeeklyTimetable(forceRefresh);
-      setAllTimetables(data);
+      const result = await fetchWeeklyTimetableWithMeta(forceRefresh);
+      setAllTimetables(result.data);
+      if (result.updatedAt) {
+        setLastSyncedAt(result.updatedAt);
+      }
       if (forceRefresh) {
-        setToast('Timetable data refreshed');
+        if (result.offline) {
+          setToast('Could not reach server — showing saved timetable');
+        } else {
+          setToast('Timetable updated and saved for offline use');
+        }
       }
     } catch (err) {
       console.error('Failed to load timetable:', err);
-      setError('Unable to fetch timetable data. Check your connection and try again.');
+      if (hasDataRef.current) {
+        if (forceRefresh) {
+          setToast('Could not reach server — showing saved timetable');
+        }
+      } else {
+        setError(
+          typeof navigator !== 'undefined' && !navigator.onLine
+            ? 'You are offline and no timetable is cached yet. Connect once to save this week on your device.'
+            : 'Unable to fetch timetable data. Check your connection and try again.'
+        );
+      }
     } finally {
       setLoading(false);
+      setSyncing(false);
     }
   }, []);
 
+  // Instant offline-first boot: show cached week immediately, then refresh in background if stale
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+
+    async function bootstrap() {
+      const cached = await getCachedWeeklyTimetable();
+      if (cancelled) return;
+
+      if (cached && cached.data.length > 0) {
+        hasDataRef.current = true;
+        lastSyncedRef.current = cached.updatedAt;
+        setAllTimetables(cached.data);
+        setLastSyncedAt(cached.updatedAt);
+        setLoading(false);
+
+        const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+        if (online && !isCacheFresh(cached.updatedAt)) {
+          loadData(true, { silent: true });
+        }
+      } else {
+        loadData(false);
+      }
+    }
+
+    bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadData]);
+
+  // Track browser online/offline state and auto-sync stale cache when reconnecting
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (!hasDataRef.current || !isCacheFresh(lastSyncedRef.current)) {
+        loadData(true, { silent: true });
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, [loadData]);
 
   const handleSelectIntake = useCallback((intake) => {
@@ -182,7 +278,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onRefresh={() => loadData(true)}
-        loading={loading}
+        loading={loading || syncing}
         selectedIntake={selectedIntake}
         onOpenIntakeModal={handleOpenIntakeModal}
         canInstall={Boolean(installPrompt) && !isInstalled}
@@ -193,6 +289,22 @@ export default function App() {
         id="main-content"
         className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-8 space-y-4 sm:space-y-5"
       >
+        {!isOnline && allTimetables.length > 0 && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3 text-xs sm:text-sm"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <WifiOff className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">
+                Offline mode · Showing saved weekly timetable
+                {lastSyncedAt ? ` (synced ${formatLastSynced(lastSyncedAt, now.getTime())})` : ''}
+              </span>
+            </div>
+          </div>
+        )}
+
         {error && (
           <div
             role="alert"
@@ -265,7 +377,12 @@ export default function App() {
         selectedIntake={selectedIntake}
         onOpenIntakeDialog={handleOpenIntakeModal}
         onRefresh={() => loadData(true)}
-        loading={loading}
+        loading={loading || syncing}
+        isOnline={isOnline}
+        lastSyncedAt={lastSyncedAt}
+        cachedWeeksCount={availableWeeks.length}
+        cachedClassesCount={allTimetables.length}
+        nowMs={now.getTime()}
         canInstall={Boolean(installPrompt) && !isInstalled}
         isInstalled={isInstalled}
         onInstall={handleInstallApp}

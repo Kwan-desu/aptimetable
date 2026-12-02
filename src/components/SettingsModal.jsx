@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { X, Sun, Moon, Laptop, RefreshCw, Check, Sliders, Download, Smartphone } from 'lucide-react';
+import { X, Sun, Moon, Laptop, RefreshCw, Check, Sliders, Download, Smartphone, HardDrive, WifiOff } from 'lucide-react';
+import { formatLastSynced } from '../utils/offlineCache';
 
 const PALETTES = [
   { key: 'indigo', name: 'Indigo', desc: 'Deep blue and slate', primaryColor: '#3949AB', secondaryColor: '#E3E7FD' },
@@ -20,6 +21,11 @@ export default function SettingsModal({
   onOpenIntakeDialog,
   onRefresh,
   loading,
+  isOnline = true,
+  lastSyncedAt = null,
+  cachedWeeksCount = 0,
+  cachedClassesCount = 0,
+  nowMs,
   canInstall,
   isInstalled,
   onInstall
@@ -223,14 +229,42 @@ export default function SettingsModal({
                 </button>
               </div>
 
+              <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/35 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-[var(--md-sys-color-on-surface-variant)] min-w-0">
+                  {isOnline ? (
+                    <HardDrive className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-medium text-[var(--md-sys-color-on-surface)] truncate">
+                      {cachedClassesCount > 0
+                        ? `Saved offline · ${cachedWeeksCount} ${cachedWeeksCount === 1 ? 'week' : 'weeks'}`
+                        : 'No offline data saved yet'}
+                    </div>
+                    <div className="text-[11px] text-[var(--md-sys-color-outline)]">
+                      {lastSyncedAt
+                        ? `Last synced ${formatLastSynced(lastSyncedAt, nowMs)}`
+                        : 'Connect once to cache the weekly timetable'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={onRefresh}
-                disabled={loading}
-                className="w-full h-10 sm:h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-medium flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                disabled={loading || !isOnline}
+                className="w-full h-10 sm:h-9 px-4 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-medium flex items-center justify-center gap-2 hover:opacity-95 transition-opacity duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />
-                <span>{loading ? 'Refreshing...' : 'Refresh timetable data'}</span>
+                <span>
+                  {!isOnline
+                    ? 'Offline — using saved data'
+                    : loading
+                      ? 'Syncing...'
+                      : 'Sync timetable now'}
+                </span>
               </button>
             </div>
           </section>
